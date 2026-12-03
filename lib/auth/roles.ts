@@ -26,15 +26,15 @@ export function isStaffRole(value: unknown): value is StaffRole {
 type NavItem = { label: string; href?: string; week: number };
 
 const TODAY: NavItem = { label: "Today", href: "/dashboard", week: 1 };
-const PATIENTS: NavItem = { label: "Patients", week: 2 };
+const PATIENTS: NavItem = { label: "Patients", href: "/dashboard/patients", week: 2 };
 const PREGNANCIES: NavItem = { label: "Pregnancies", week: 4 };
 const APPOINTMENTS: NavItem = { label: "Appointments", week: 6 };
 const VACCINES: NavItem = { label: "Vaccines", week: 7 };
 const BILLING: NavItem = { label: "Billing", week: 9 };
 const DISPENSARY: NavItem = { label: "Dispensary", week: 10 };
 const REPORTS: NavItem = { label: "Reports", week: 11 };
-const STAFF: NavItem = { label: "Staff", week: 2 };
-const SETTINGS: NavItem = { label: "Settings", week: 2 };
+const STAFF: NavItem = { label: "Staff", href: "/dashboard/staff", week: 2 };
+const SETTINGS: NavItem = { label: "Settings", href: "/dashboard/settings", week: 2 };
 
 /**
  * Navigation per role (least privilege, e.g. receptionists do not see Reports).

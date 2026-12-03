@@ -51,6 +51,10 @@ async function Today() {
   const ctx = await requireStaff();
   const supabase = await createClient();
   const { count: teamCount } = await supabase.from("staff").select("id", { count: "exact", head: true });
+  const canSeePatients = ctx.staff.role !== "dispenser";
+  const { count: patientCount } = canSeePatients
+    ? await supabase.from("persons").select("id", { count: "exact", head: true })
+    : { count: null };
   const { data: sub } =
     ctx.staff.role === "clinic_admin"
       ? await supabase.from("subscriptions").select("plan, status, pilot_ends_at").maybeSingle()
@@ -69,7 +73,7 @@ async function Today() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Team members" value={teamCount ?? "–"} hint="Active in your clinic" icon={<Users className="size-4" />} />
-        <StatCard label="Patients registered" value="–" hint="Patient register opens this week" tone="paper" />
+        <StatCard label="Patients registered" value={patientCount ?? "–"} hint={canSeePatients ? "In your clinic register" : "Name lookup arrives in week 10"} tone="paper" />
         {sub ? (
           <StatCard
             label="Your plan"
