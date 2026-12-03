@@ -7,9 +7,24 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-sans: var(--font-dm-sans);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-heading: var(--font-fraunces);
+  /* MamaCare brand palette (from the Product Overview deck) */
+  --color-plum: #2a1b2e;
+  --color-plum-800: #3a2740;
+  --color-plum-700: #4d3755;
+  --color-terracotta: #b5452f;
+  --color-terracotta-soft: #f6ddd4;
+  --color-peach: #efa48a;
+  --color-cream: #faf5f0;
+  --color-blush: #f3e4dd;
+  --color-paper: #fffcf8;
+  --color-teal: #2d6b62;
+  --color-teal-soft: #d6ebe5;
+  --color-amber-soft: #f8e8c6;
+  --color-amber-ink: #85570f;
+  --color-ink-soft: #6b5a6e;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,38 +64,38 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --background: #faf5f0;
+  --foreground: #2a1b2e;
+  --card: #fffcf8;
+  --card-foreground: #2a1b2e;
+  --popover: #fffcf8;
+  --popover-foreground: #2a1b2e;
+  --primary: #2d6b62;
+  --primary-foreground: #ffffff;
+  --secondary: #f3e4dd;
+  --secondary-foreground: #2a1b2e;
+  --muted: #f3ebe5;
+  --muted-foreground: #6b5a6e;
+  --accent: #f6ddd4;
+  --accent-foreground: #2a1b2e;
+  --destructive: #b3261e;
+  --border: #eaddd5;
+  --input: #e2d3ca;
+  --ring: #2d6b62;
+  --chart-1: #b5452f;
+  --chart-2: #2d6b62;
+  --chart-3: #efa48a;
+  --chart-4: #4d3755;
+  --chart-5: #c9a227;
+  --radius: 0.75rem;
+  --sidebar: #2a1b2e;
+  --sidebar-foreground: #f3e9ef;
+  --sidebar-primary: #efa48a;
+  --sidebar-primary-foreground: #2a1b2e;
+  --sidebar-accent: #3a2740;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #3a2740;
+  --sidebar-ring: #efa48a;
 }
 
 .dark {
@@ -126,5 +141,10 @@
   }
   html {
     @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-fraunces), Georgia, serif;
+    letter-spacing: -0.01em;
   }
 }

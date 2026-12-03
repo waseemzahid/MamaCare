@@ -7,7 +7,7 @@ import { isPlatformAdmin, requireSignedIn } from "@/lib/auth/dal";
 
 export default function AdminMfaPage() {
   return (
-    <AuthCard title="2-step login" description="Required for the admin panel.">
+    <AuthCard variant="admin" title="2-step login" description="Enter the 6-digit code from your authenticator app.">
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <AdminMfa />
       </Suspense>
@@ -22,7 +22,7 @@ async function AdminMfa() {
   return (
     <div className="flex flex-col gap-4">
       <MfaForm redirectTo="/admin" />
-      <SignOutButton portal="admin" />
+      <SignOutButton portal="admin" full />
     </div>
   );
 }

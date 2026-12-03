@@ -82,9 +82,9 @@ export function MfaForm({ redirectTo }: { redirectTo: string }) {
             Authenticator or similar), then enter the 6-digit code.
           </p>
           {/* eslint-disable-next-line @next/next/no-img-element -- data: URL SVG from Supabase */}
-          <img src={qr} alt="Authenticator QR code" className="size-48 rounded bg-white p-2" />
+          <img src={qr} alt="Authenticator QR code" className="size-48 rounded-2xl bg-white p-3 ring-1 ring-border" />
           <p className="text-muted-foreground">
-            Can&apos;t scan? Enter this key: <code className="break-all font-mono">{secret}</code>
+            Can&apos;t scan? Enter this key: <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs break-all text-plum">{secret}</code>
           </p>
         </div>
       )}
@@ -98,6 +98,7 @@ export function MfaForm({ redirectTo }: { redirectTo: string }) {
           <Label htmlFor="code">6-digit code</Label>
           <Input
             id="code"
+            className="h-12 bg-white text-center font-mono text-2xl tracking-[0.4em]"
             inputMode="numeric"
             autoComplete="one-time-code"
             pattern="[0-9]{6}"
@@ -106,7 +107,7 @@ export function MfaForm({ redirectTo }: { redirectTo: string }) {
             onChange={(e) => setCode(e.target.value)}
             required
           />
-          <Button type="submit" size="lg" disabled={busy}>
+          <Button type="submit" size="lg" className="h-11 text-base" disabled={busy}>
             {busy ? "Checking…" : "Verify"}
           </Button>
         </form>

@@ -31,13 +31,13 @@ export function LoginForm({
       )}
       <div className="flex flex-col gap-2">
         <Label htmlFor="email">Email</Label>
-        <Input id="email" name="email" type="email" autoComplete="username" required />
+        <Input className="h-11 bg-white text-base" id="email" name="email" type="email" autoComplete="username" required />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="password">Password</Label>
-        <Input id="password" name="password" type="password" autoComplete="current-password" required />
+        <Input className="h-11 bg-white text-base" id="password" name="password" type="password" autoComplete="current-password" required />
       </div>
-      <Button type="submit" size="lg" disabled={pending}>
+      <Button type="submit" size="lg" className="h-11 text-base" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}
       </Button>
     </form>

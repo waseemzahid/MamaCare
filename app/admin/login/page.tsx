@@ -6,7 +6,7 @@ import { adminLogin } from "@/lib/auth/actions";
 // NOTE: moves to its own host (admin.mamacare.pk) before production.
 export default function AdminLoginPage() {
   return (
-    <AuthCard title="MamaCare Admin" description="Platform administration">
+    <AuthCard variant="admin" title="Admin sign in" description="Super admin only. 2-step login required.">
       <Suspense>
         <LoginForm action={adminLogin} />
       </Suspense>

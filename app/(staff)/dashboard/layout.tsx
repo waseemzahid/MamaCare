@@ -1,16 +1,26 @@
 import { Suspense } from "react";
-import Link from "next/link";
-import { SignOutButton } from "@/components/auth/sign-out-button";
-import { Badge } from "@/components/ui/badge";
+import { LogOut } from "lucide-react";
+import { Logo } from "@/components/brand/logo";
+import { StaffNav } from "@/components/app/staff-nav";
+import { signOut } from "@/lib/auth/actions";
 import { requireStaff } from "@/lib/auth/dal";
 import { NAV_BY_ROLE, ROLE_LABELS } from "@/lib/auth/roles";
 
 export default function StaffLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
+    <Suspense fallback={<ShellSkeleton />}>
       <StaffShell>{children}</StaffShell>
     </Suspense>
   );
+}
+
+function initials(name: string) {
+  return name
+    .replace(/^Dr\.?\s+/i, "")
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("");
 }
 
 async function StaffShell({ children }: { children: React.ReactNode }) {
@@ -18,33 +28,56 @@ async function StaffShell({ children }: { children: React.ReactNode }) {
   const nav = NAV_BY_ROLE[ctx.staff.role];
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="flex flex-col gap-4 border-b bg-muted/40 p-4 md:w-60 md:border-r md:border-b-0">
-        <div>
-          <p className="font-semibold">MamaCare PK</p>
-          <p className="text-sm text-muted-foreground">{ctx.clinic.name}</p>
+    <div className="flex min-h-screen flex-col bg-cream lg:flex-row">
+      <aside className="flex flex-col gap-6 bg-sidebar px-4 py-5 text-sidebar-foreground lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:px-5 lg:py-7">
+        <div className="flex items-center justify-between lg:block">
+          <Logo tone="light" />
+          <form action={signOut} className="lg:hidden">
+            <button type="submit" className="rounded-lg p-2 text-sidebar-foreground/70 hover:bg-sidebar-accent" aria-label="Sign out">
+              <LogOut className="size-4" />
+            </button>
+          </form>
         </div>
-        <nav className="flex flex-wrap gap-1 md:flex-col">
-          {nav.map((item) =>
-            item.href ? (
-              <Link key={item.label} href={item.href} className="rounded-md px-2 py-1 text-sm font-medium hover:bg-muted">
-                {item.label}
-              </Link>
-            ) : (
-              <span key={item.label} className="flex items-center justify-between gap-2 rounded-md px-2 py-1 text-sm text-muted-foreground">
-                {item.label}
-                <span className="text-xs">wk {item.week}</span>
-              </span>
-            ),
-          )}
-        </nav>
-        <div className="mt-auto flex flex-col gap-2">
-          <p className="text-sm">{ctx.staff.name}</p>
-          <Badge variant="secondary">{ROLE_LABELS[ctx.staff.role]}</Badge>
-          <SignOutButton />
+        <div className="hidden rounded-2xl bg-sidebar-accent px-4 py-3 lg:block">
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-peach uppercase">Clinic</p>
+          <p className="truncate font-medium text-white">{ctx.clinic.name}</p>
+          <p className="text-xs text-sidebar-foreground/60">{ctx.clinic.city}</p>
+        </div>
+        <StaffNav items={nav} />
+        <div className="mt-auto hidden flex-col gap-3 border-t border-sidebar-border pt-5 lg:flex">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-full bg-peach font-semibold text-plum">
+              {initials(ctx.staff.name)}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-white">{ctx.staff.name}</p>
+              <p className="truncate text-xs text-sidebar-foreground/60">{ROLE_LABELS[ctx.staff.role]}</p>
+            </div>
+          </div>
+          <form action={signOut}>
+            <button
+              type="submit"
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-white"
+            >
+              <LogOut className="size-4" /> Sign out
+            </button>
+          </form>
         </div>
       </aside>
-      <main className="flex-1 p-6">{children}</main>
+      <main className="flex-1 px-5 py-7 sm:px-8 lg:px-10 lg:py-10">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">{children}</div>
+      </main>
+    </div>
+  );
+}
+
+function ShellSkeleton() {
+  return (
+    <div className="flex min-h-screen bg-cream">
+      <div className="hidden w-64 bg-sidebar lg:block" />
+      <div className="flex-1 p-10">
+        <div className="h-8 w-64 animate-pulse rounded-lg bg-blush" />
+      </div>
     </div>
   );
 }

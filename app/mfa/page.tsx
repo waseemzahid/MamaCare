@@ -7,7 +7,7 @@ import { isPlatformAdmin, requireSignedIn } from "@/lib/auth/dal";
 
 export default function StaffMfaPage() {
   return (
-    <AuthCard title="2-step login" description="Protects patient records if a password leaks.">
+    <AuthCard title="2-step login" description="Protects patient records even if a password leaks.">
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <StaffMfa />
       </Suspense>
@@ -22,7 +22,7 @@ async function StaffMfa() {
   return (
     <div className="flex flex-col gap-4">
       <MfaForm redirectTo="/dashboard" />
-      <SignOutButton />
+      <SignOutButton full />
     </div>
   );
 }
