@@ -13,10 +13,10 @@ Multi-tenant maternity and child clinic platform. Read [CLAUDE.md](CLAUDE.md) fi
    (Project Settings → API Keys). Set `ALLOW_FAKE_SEED=true` on this test project only.
 3. `npx supabase login` then `npx supabase link --project-ref <ref>`.
 4. `npm install`, then `npm run db:push` to apply migrations.
-5. `npm test` seeds fake users and runs the isolation tests.
+5. `npm test` seeds fake users and patients and runs the isolation tests.
 6. `npm run dev` and sign in at `/login` (staff) or `/admin/login` (super admin).
 
-Seeded accounts (password = `SEED_USER_PASSWORD`): `superadmin@`, `admin.a@`, `doctor.a@`, `reception.a@`,
+Seeded accounts (password = `SEED_USER_PASSWORD`): `superadmin@`, `admin.a@`, `doctor.a@`, `reception.a@`, `nurse.a@`, `dispenser.a@`,
 `admin.b@`, `doctor.b@`, `reception.b@` — all `@mamacare.test`. 2-step login secrets for the super admin
 and Clinic Admins are in `.seed-secrets.local.json` (add the secret to an authenticator app to sign in by hand).
 
