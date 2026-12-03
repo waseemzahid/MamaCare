@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, types, isolation tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # FAKE accounts on a throwaway local Supabase stack inside the runner.
+      SEED_USER_PASSWORD: ci-Fake-Passw0rd-123
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Start local Supabase (applies migrations)
+        run: npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api,mailpit,postgres-meta
+
+      - name: Export Supabase env
+        run: npx supabase status -o json | node scripts/ci-supabase-env.mjs
+
+      - run: npm run lint
+      - run: npm run typecheck
+
+      - name: Isolation tests (seed + vitest)
+        run: npm test
+
+      - run: npm run build
+
+      - if: always()
+        run: npx supabase stop --no-backup

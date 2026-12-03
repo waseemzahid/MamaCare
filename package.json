@@ -8,11 +8,11 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "tsx scripts/seed.ts && vitest run",
     "seed": "tsx scripts/seed.ts",
     "db:push": "supabase db push",
-    "db:reset": "supabase db reset"
+    "db:reset": "supabase db reset",
+    "test:only": "vitest run"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
