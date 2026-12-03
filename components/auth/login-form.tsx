@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 const REDIRECT_MESSAGES: Record<string, string> = {
   no_access: "This account has no access to a clinic. Ask your Clinic Admin.",
   not_admin: "This account cannot use the admin panel.",
+  invite_invalid: "This invite link has expired or was already used. Ask for a new one.",
 };
 
 export function LoginForm({

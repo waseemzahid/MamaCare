@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 
-const PUBLIC_PATHS = ["/", "/login", "/admin/login", "/suspended", "/auth/signout"];
+const PUBLIC_PATHS = ["/", "/login", "/admin/login", "/suspended", "/auth/signout", "/auth/confirm"];
 
 export async function proxy(request: NextRequest) {
   const { response, claims } = await updateSession(request);
