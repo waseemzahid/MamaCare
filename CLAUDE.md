@@ -18,14 +18,14 @@ Multi-tenant clinic platform for maternity and child care in Pakistan: one recor
 
 ## Isolation rules (non-negotiable)
 
-1. Every clinic data table has `clinic_id uuid not null` and RLS enabled with policies comparing it to `public.jwt_clinic_id()`.
+1. Every clinic data table has `clinic_id uuid not null` and RLS enabled with policies of the form `clinic_id = (select private.current_clinic_id())`. That helper reads `clinic_id`/`role` from the JWT (`private.jwt_clinic_id()`, `private.jwt_role()`) and cross-checks them against the `staff` row and `clinics.status`, so stale tokens lose access at once.
 2. `clinic_id` and `role` live in the JWT **`app_metadata`**, never `user_metadata` (users can edit user_metadata). Only server code using the secret key writes app_metadata.
-3. The `staff` table is the source of truth for role/clinic. Any role change updates both `staff` and the user's `app_metadata` in the same server action.
+3. The `staff` table is the source of truth for role/clinic. A database trigger (`private.sync_staff_claims`) copies `clinic_id`/`role` into `app_metadata` on every staff insert/update/delete. `staff.clinic_id` and `user_id` are immutable; nobody can change their own role; an active clinic always keeps one Clinic Admin.
 4. Suspended/offboarded clinics: access is blocked in the database by checking `clinics.status` (not the JWT, which may be stale up to 1 hour).
 5. Platform admin policies exist ONLY on `clinics`, `subscriptions`, `platform_audit_log`, `platform_admins`. **Never add a platform-admin policy to a clinic data table.**
 6. Staff may SELECT their own `clinics` row; the Clinic Admin may SELECT their own `subscriptions` row. Staff never write platform tables.
 7. `subscriptions` is the single source of truth for a clinic's plan (no `plan` column on `clinics`).
-8. Audit logs (`audit_log`, `platform_audit_log`) are insert-only: no UPDATE or DELETE policy for anyone. `platform_admins` rows are created only by seed/SQL, never via the API.
+8. Audit logs (`audit_log`, `platform_audit_log`) are append-only, enforced by triggers even for the service role. Staff and clinic/subscription changes are audited automatically by triggers. Privileged policies (Clinic Admin, super admin) also require `aal2` in the database. `platform_admins` rows are created only by seed/SQL, never via the API.
 9. Files (later) are stored under `clinic_id/...` with matching storage policies and time-limited signed URLs.
 10. Patients are never shared across clinics.
 11. Every new table ships with isolation tests in `tests/isolation/` before it is merged.
