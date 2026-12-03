@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,7 +12,6 @@ type Mode = "loading" | "enroll" | "verify" | "error";
 /** Enrols a TOTP authenticator on first use, then verifies a 6-digit code (AAL2). */
 export function MfaForm({ redirectTo }: { redirectTo: string }) {
   const supabase = useMemo(() => createClient(), []);
-  const router = useRouter();
   const started = useRef(false);
   const [mode, setMode] = useState<Mode>("loading");
   const [factorId, setFactorId] = useState("");
@@ -69,8 +67,8 @@ export function MfaForm({ redirectTo }: { redirectTo: string }) {
       setError("That code did not work. Check the time on your phone and try again.");
       return;
     }
-    router.replace(redirectTo);
-    router.refresh();
+    // Full page load: drops any client-cached "go to 2-step login" redirect from before.
+    window.location.assign(redirectTo);
   }
 
   if (mode === "loading") return <p className="text-sm text-muted-foreground">Loading…</p>;
