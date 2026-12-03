@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isStaffRole, MFA_REQUIRED_ROLES, type StaffRole } from "./roles";
@@ -34,6 +35,7 @@ export type StaffContext = {
 
 /** Verified JWT claims for the current request, or null when signed out. */
 export const getClaims = cache(async (): Promise<SessionClaims | null> => {
+  await connection(); // per-request auth: never prerendered
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
   if (error || !data?.claims?.sub) return null;
