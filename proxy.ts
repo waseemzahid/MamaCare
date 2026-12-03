@@ -1,0 +1,26 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { updateSession } from "@/lib/supabase/proxy";
+
+const PUBLIC_PATHS = ["/", "/login", "/admin/login"];
+
+export async function proxy(request: NextRequest) {
+  const { response, claims } = await updateSession(request);
+  const { pathname } = request.nextUrl;
+
+  if (!claims && !PUBLIC_PATHS.includes(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname.startsWith("/admin") ? "/admin/login" : "/login";
+    url.search = "";
+    const redirect = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  }
+
+  return response;
+}
+
+export const config = {
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+  ],
+};
