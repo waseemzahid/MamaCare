@@ -1,6 +1,6 @@
 /**
  * Seeds FAKE data only: 1 super admin, Clinic A and Clinic B, each with a Clinic
- * Admin, a doctor and a receptionist. Safe to re-run (idempotent).
+ * Admin, a doctor and a receptionist (Clinic A also a nurse and a dispenser), plus fake patients. Safe to re-run (idempotent).
  *
  * TOTP factors are (re-)enrolled for the super admin and Clinic Admins; their
  * secrets are written to .seed-secrets.local.json (gitignored) so the isolation
@@ -9,7 +9,7 @@
 import { writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { assertFakeDataTarget, env } from "./lib/env";
-import { SEED_CLINICS, SEED_SECRETS_FILE, SEED_USERS } from "./lib/fixtures";
+import { SEED_CLINICS, SEED_FAMILIES, SEED_PERSONS, SEED_SECRETS_FILE, SEED_USERS } from "./lib/fixtures";
 import { totp } from "./lib/totp";
 
 const url = env("NEXT_PUBLIC_SUPABASE_URL");
@@ -101,13 +101,21 @@ async function main() {
       check(
         await admin
           .from("staff")
-          .upsert({ user_id: userId, clinic_id: u.clinicId, name: u.name, role: u.role }, { onConflict: "user_id" }),
+          .upsert(
+            { user_id: userId, clinic_id: u.clinicId, name: u.name, role: u.role, email: u.email, activated_at: new Date().toISOString() },
+            { onConflict: "user_id" },
+          ),
         `upsert staff ${u.email}`,
       );
     }
     if (u.mfa) secrets[u.email] = await enrollTotp(userId, u.email);
     console.log(`  ✓ ${u.email}${u.role ? ` (${u.role})` : " (super admin)"}${u.mfa ? " + 2-step login" : ""}`);
   }
+
+  // Fake patients. The secret key bypasses RLS, so clinic_id is always set explicitly.
+  check(await admin.from("families").upsert(SEED_FAMILIES), "upsert families");
+  check(await admin.from("persons").upsert(SEED_PERSONS), "upsert persons");
+  console.log(`  ✓ ${SEED_FAMILIES.length} fake families, ${SEED_PERSONS.length} fake patients`);
 
   writeFileSync(SEED_SECRETS_FILE, JSON.stringify(secrets, null, 2));
   console.log(`Done. TOTP secrets for seeded accounts saved to ${SEED_SECRETS_FILE} (gitignored).`);

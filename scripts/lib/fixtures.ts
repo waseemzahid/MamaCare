@@ -10,7 +10,7 @@ export type SeedUser = {
   name: string;
   kind: "super_admin" | "staff";
   clinicId?: string;
-  role?: "clinic_admin" | "doctor" | "receptionist";
+  role?: "clinic_admin" | "doctor" | "receptionist" | "nurse" | "dispenser";
   mfa: boolean;
 };
 
@@ -19,6 +19,8 @@ export const SEED_USERS: SeedUser[] = [
   { key: "adminA", email: "admin.a@mamacare.test", name: "Dr. Test Owner A", kind: "staff", clinicId: CLINIC_A_ID, role: "clinic_admin", mfa: true },
   { key: "doctorA", email: "doctor.a@mamacare.test", name: "Dr. Test Doctor A", kind: "staff", clinicId: CLINIC_A_ID, role: "doctor", mfa: false },
   { key: "receptionA", email: "reception.a@mamacare.test", name: "Test Receptionist A", kind: "staff", clinicId: CLINIC_A_ID, role: "receptionist", mfa: false },
+  { key: "nurseA", email: "nurse.a@mamacare.test", name: "Test Nurse A", kind: "staff", clinicId: CLINIC_A_ID, role: "nurse", mfa: false },
+  { key: "dispenserA", email: "dispenser.a@mamacare.test", name: "Test Dispenser A", kind: "staff", clinicId: CLINIC_A_ID, role: "dispenser", mfa: false },
   { key: "adminB", email: "admin.b@mamacare.test", name: "Dr. Test Owner B", kind: "staff", clinicId: CLINIC_B_ID, role: "clinic_admin", mfa: true },
   { key: "doctorB", email: "doctor.b@mamacare.test", name: "Dr. Test Doctor B", kind: "staff", clinicId: CLINIC_B_ID, role: "doctor", mfa: false },
   { key: "receptionB", email: "reception.b@mamacare.test", name: "Test Receptionist B", kind: "staff", clinicId: CLINIC_B_ID, role: "receptionist", mfa: false },
@@ -30,3 +32,22 @@ export const SEED_CLINICS = [
 ];
 
 export const SEED_SECRETS_FILE = ".seed-secrets.local.json";
+
+// FAKE families and patients (invented names, numbers and CNICs).
+export const FAMILY_A_ID = "fa000000-0000-4000-8000-0000000000a1";
+export const FAMILY_B_ID = "fb000000-0000-4000-8000-0000000000b1";
+export const PERSON_A_ID = "ea000000-0000-4000-8000-0000000000a1";
+export const PERSON_B_ID = "eb000000-0000-4000-8000-0000000000b1";
+
+export const SEED_FAMILIES = [
+  { id: FAMILY_A_ID, clinic_id: CLINIC_A_ID, family_name: "Test Family A", address: "Street 1, Test Town, Lahore", cousin_marriage: true },
+  { id: "fa000000-0000-4000-8000-0000000000a2", clinic_id: CLINIC_A_ID, family_name: "Sample Family A2", address: null, cousin_marriage: false },
+  { id: FAMILY_B_ID, clinic_id: CLINIC_B_ID, family_name: "Test Family B", address: "Street 9, Test Town, Multan", cousin_marriage: false },
+];
+
+export const SEED_PERSONS = [
+  { id: PERSON_A_ID, clinic_id: CLINIC_A_ID, family_id: FAMILY_A_ID, full_name: "Test Mother A", sex: "female", date_of_birth: "1997-03-14", phone: "+923000000001", cnic: "0000000000001", blood_group: "B+" },
+  { id: "ea000000-0000-4000-8000-0000000000a2", clinic_id: CLINIC_A_ID, family_id: FAMILY_A_ID, full_name: "Test Father A", sex: "male", date_of_birth: "1993-08-02", phone: "+923000000002", cnic: null, blood_group: "unknown" },
+  { id: "ea000000-0000-4000-8000-0000000000a3", clinic_id: CLINIC_A_ID, family_id: "fa000000-0000-4000-8000-0000000000a2", full_name: "Sample Patient A3", sex: "female", date_of_birth: "2001-01-20", phone: null, cnic: null, blood_group: "O+" },
+  { id: PERSON_B_ID, clinic_id: CLINIC_B_ID, family_id: FAMILY_B_ID, full_name: "Test Mother B", sex: "female", date_of_birth: "1995-11-30", phone: "+923000000101", cnic: "0000000000101", blood_group: "A+" },
+];

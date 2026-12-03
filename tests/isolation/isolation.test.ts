@@ -9,15 +9,15 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CLINIC_A_ID, CLINIC_B_ID } from "../../scripts/lib/fixtures";
+import { CLINIC_A_ID, CLINIC_B_ID, FAMILY_A_ID, FAMILY_B_ID, PERSON_A_ID, PERSON_B_ID } from "../../scripts/lib/fixtures";
 import { anonClient, RLS_DENIED, service, signIn, type SignedIn } from "../helpers/supabase";
 
-const CLINIC_TABLES = ["staff", "audit_log"] as const; // carry clinic_id; no platform-admin policy
+const CLINIC_TABLES = ["staff", "audit_log", "families", "persons"] as const; // carry clinic_id; no platform-admin policy
 const PLATFORM_TABLES = ["clinics", "subscriptions", "platform_admins", "platform_audit_log"] as const;
 const ALL_TABLES = [...CLINIC_TABLES, ...PLATFORM_TABLES];
 
 type Users = Record<
-  "superAdmin" | "superAdminAal1" | "adminA" | "adminAAal1" | "doctorA" | "receptionA" | "adminB" | "doctorB" | "receptionB",
+  "superAdmin" | "superAdminAal1" | "adminA" | "adminAAal1" | "doctorA" | "receptionA" | "nurseA" | "dispenserA" | "adminB" | "doctorB" | "receptionB",
   SignedIn
 >;
 let u: Users;
@@ -32,6 +32,8 @@ beforeAll(async () => {
     adminAAal1: await signIn("admin.a@mamacare.test"),
     doctorA: await signIn("doctor.a@mamacare.test"),
     receptionA: await signIn("reception.a@mamacare.test"),
+    nurseA: await signIn("nurse.a@mamacare.test"),
+    dispenserA: await signIn("dispenser.a@mamacare.test"),
     adminB: await signIn("admin.b@mamacare.test", { mfa: true }),
     doctorB: await signIn("doctor.b@mamacare.test"),
     receptionB: await signIn("reception.b@mamacare.test"),
@@ -44,14 +46,19 @@ afterAll(async () => {
 
 /** Everything that belongs to a clinic, read with the secret key, for before/after comparison. */
 async function snapshot(clinicId: string) {
-  const [clinic, sub, staff, audit, admins] = await Promise.all([
+  const [clinic, sub, staff, audit, admins, families, persons] = await Promise.all([
     service.from("clinics").select("*").eq("id", clinicId).single(),
     service.from("subscriptions").select("*").eq("clinic_id", clinicId).single(),
     service.from("staff").select("*").eq("clinic_id", clinicId).order("id"),
     service.from("audit_log").select("id", { count: "exact", head: true }).eq("clinic_id", clinicId),
     service.from("platform_admins").select("*"),
+    service.from("families").select("*").eq("clinic_id", clinicId).order("id"),
+    service.from("persons").select("*").eq("clinic_id", clinicId).order("id"),
   ]);
-  return { clinic: clinic.data, sub: sub.data, staff: staff.data, auditCount: audit.count, admins: admins.data };
+  return {
+    clinic: clinic.data, sub: sub.data, staff: staff.data, auditCount: audit.count, admins: admins.data,
+    families: families.data, persons: persons.data,
+  };
 }
 
 /** Rows of `table` that belong to `clinicId`, as seen by `client`. */
@@ -73,6 +80,14 @@ function insertInto(client: SupabaseClient, table: string, clinicId: string, act
         .insert({ user_id: crypto.randomUUID(), clinic_id: clinicId, name: "Intruder", role: "clinic_admin" });
     case "audit_log":
       return client.from("audit_log").insert({ clinic_id: clinicId, user_id: actorId, action: "forged" });
+    case "families":
+      return client.from("families").insert({ clinic_id: clinicId, family_name: "Intruder family" });
+    case "persons":
+      return client.from("persons").insert({
+        clinic_id: clinicId,
+        family_id: clinicId === CLINIC_A_ID ? FAMILY_A_ID : FAMILY_B_ID,
+        full_name: "Intruder patient",
+      });
     case "platform_admins":
       return client.from("platform_admins").insert({ user_id: actorId });
     case "platform_audit_log":
@@ -87,6 +102,8 @@ const UPDATE_VALUES: Record<string, Record<string, unknown>> = {
   subscriptions: { plan: "premium" },
   staff: { name: "Hacked" },
   audit_log: { action: "tampered" },
+  families: { family_name: "Hacked" },
+  persons: { full_name: "Hacked" },
   platform_admins: { created_at: new Date(0).toISOString() },
   platform_audit_log: { action: "tampered" },
 };
@@ -117,6 +134,8 @@ const ATTACKS = [
   { attacker: "adminA", own: CLINIC_A_ID, target: CLINIC_B_ID },
   { attacker: "doctorA", own: CLINIC_A_ID, target: CLINIC_B_ID },
   { attacker: "receptionA", own: CLINIC_A_ID, target: CLINIC_B_ID },
+  { attacker: "nurseA", own: CLINIC_A_ID, target: CLINIC_B_ID },
+  { attacker: "dispenserA", own: CLINIC_A_ID, target: CLINIC_B_ID },
   { attacker: "adminB", own: CLINIC_B_ID, target: CLINIC_A_ID },
   { attacker: "doctorB", own: CLINIC_B_ID, target: CLINIC_A_ID },
   { attacker: "receptionB", own: CLINIC_B_ID, target: CLINIC_A_ID },
@@ -196,7 +215,7 @@ describe("super admin", () => {
     const sub = await client.from("subscriptions").insert({ clinic_id: created.data!.id, plan: "basic" }).select();
     expect(sub.data).toHaveLength(1);
 
-    const upd = await client.from("clinics").update({ phone: "+92-000-0000000" }).eq("id", CLINIC_A_ID).select();
+    const upd = await client.from("clinics").update({ phone: "+924200000001" }).eq("id", CLINIC_A_ID).select();
     expect(upd.data).toHaveLength(1);
     await client.from("clinics").update({ phone: null }).eq("id", CLINIC_A_ID);
 
@@ -345,5 +364,120 @@ describe("suspension and anonymous access", () => {
     expect(upd.error?.message).toMatch(/append-only/);
     const del = await service.from("platform_audit_log").delete().gt("id", 0).select();
     expect(del.error?.message).toMatch(/append-only/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 5. Week 2: patient register (families + persons), role limits and RPCs
+// ---------------------------------------------------------------------------
+describe("patient register", () => {
+  const createdPersons: string[] = [];
+  const createdFamilies: string[] = [];
+
+  afterAll(async () => {
+    if (createdPersons.length) await service.from("persons").delete().in("id", createdPersons);
+    if (createdFamilies.length) await service.from("families").delete().in("id", createdFamilies);
+  });
+
+  it.each(["adminA", "doctorA", "receptionA", "nurseA"] as const)(
+    "positive control: %s sees only its own clinic's patients",
+    async (who) => {
+      const { data, error } = await u[who].client.from("persons").select("clinic_id");
+      expect(error).toBeNull();
+      expect(data!.length).toBeGreaterThanOrEqual(3);
+      expect(data!.every((p) => p.clinic_id === CLINIC_A_ID)).toBe(true);
+    },
+  );
+
+  it("the dispenser has no patient access (read or write)", async () => {
+    const c = u.dispenserA.client;
+    expect((await c.from("persons").select("id")).data ?? []).toHaveLength(0);
+    expect((await c.from("families").select("id")).data ?? []).toHaveLength(0);
+    const ins = await c.from("families").insert({ family_name: "Dispenser family" });
+    expect(ins.error?.code).toBe(RLS_DENIED);
+    const upd = await c.from("persons").update({ full_name: "Hacked" }).eq("id", PERSON_A_ID).select();
+    expect(upd.error === null ? upd.data : []).toHaveLength(0);
+  });
+
+  it("a Clinic Admin without 2-step login (aal1) sees no patients", async () => {
+    expect((await u.adminAAal1.client.from("persons").select("id")).data ?? []).toHaveLength(0);
+  });
+
+  it("registering without a clinic_id lands in the caller's own clinic, with the next patient number", async () => {
+    const c = u.receptionA.client;
+    const fam = await c.from("families").insert({ family_name: "Isolation Test Family" }).select("id, clinic_id").single();
+    expect(fam.error).toBeNull();
+    createdFamilies.push(fam.data!.id);
+    expect(fam.data!.clinic_id).toBe(CLINIC_A_ID);
+
+    const { data: max } = await service.from("persons").select("patient_no").eq("clinic_id", CLINIC_A_ID)
+      .order("patient_no", { ascending: false }).limit(1).single();
+    const p = await c.from("persons").insert({ family_id: fam.data!.id, full_name: "Isolation Test Patient" })
+      .select("id, clinic_id, patient_no").single();
+    expect(p.error).toBeNull();
+    createdPersons.push(p.data!.id);
+    expect(p.data!.clinic_id).toBe(CLINIC_A_ID);
+    expect(p.data!.patient_no).toBe(max!.patient_no + 1);
+
+    const audit = await service.from("audit_log").select("action").eq("clinic_id", CLINIC_A_ID)
+      .eq("record_ref", `person:${p.data!.id}`);
+    expect(audit.data?.map((a) => a.action)).toContain("person.insert");
+  });
+
+  it("cannot link a patient to another clinic's family", async () => {
+    const c = u.doctorA.client;
+    const ins = await c.from("persons").insert({ family_id: FAMILY_B_ID, full_name: "Cross link" }).select();
+    expect(ins.error).not.toBeNull();
+    const upd = await c.from("persons").update({ family_id: FAMILY_B_ID }).eq("id", PERSON_A_ID).select();
+    expect(upd.error).not.toBeNull();
+    const { data } = await service.from("persons").select("family_id").eq("id", PERSON_A_ID).single();
+    expect(data!.family_id).toBe(FAMILY_A_ID);
+  });
+
+  it("cannot move a patient to another clinic or change the patient number", async () => {
+    const c = u.doctorA.client;
+    const { data: before } = await service.from("persons").select("*").eq("id", PERSON_A_ID).single();
+    const move = await c.from("persons").update({ clinic_id: CLINIC_B_ID }).eq("id", PERSON_A_ID).select();
+    expect(move.error).not.toBeNull();
+    await c.from("persons").update({ patient_no: 99999 }).eq("id", PERSON_A_ID);
+    const { data: after } = await service.from("persons").select("clinic_id, patient_no").eq("id", PERSON_A_ID).single();
+    expect(after).toEqual({ clinic_id: before!.clinic_id, patient_no: before!.patient_no });
+  });
+
+  it("patients cannot be deleted through the API", async () => {
+    const del = await u.adminA.client.from("persons").delete().eq("id", PERSON_A_ID).select();
+    expect(del.error === null ? del.data : []).toHaveLength(0);
+    expect((await service.from("persons").select("id").eq("id", PERSON_A_ID)).data).toHaveLength(1);
+  });
+
+  it("the other clinic's patient is invisible by id", async () => {
+    const { data } = await u.adminA.client.from("persons").select("id").eq("id", PERSON_B_ID);
+    expect(data ?? []).toHaveLength(0);
+  });
+});
+
+describe("server-only and Clinic Admin RPCs", () => {
+  it.each(["admin_find_user", "admin_clinic_counts"] as const)("%s cannot be called by any signed-in user", async (fn) => {
+    for (const who of ["superAdmin", "adminA", "doctorA"] as const) {
+      const args = fn === "admin_find_user" ? { p_email: "admin.b@mamacare.test" } : {};
+      const { data, error } = await u[who].client.rpc(fn, args);
+      expect(error, `${who} called ${fn}`).not.toBeNull();
+      expect(data).toBeNull();
+    }
+  });
+
+  it("only a Clinic Admin with 2-step login can change the clinic contact numbers", async () => {
+    const { data: before } = await service.from("clinics").select("phone, whatsapp_number").eq("id", CLINIC_A_ID).single();
+    for (const who of ["doctorA", "receptionA", "dispenserA", "adminAAal1", "superAdmin"] as const) {
+      const { error } = await u[who].client.rpc("update_my_clinic_contact", { p_phone: "+924200000000", p_whatsapp: "+923009999999" });
+      expect(error?.code, who).toBe(RLS_DENIED);
+    }
+    expect((await service.from("clinics").select("phone, whatsapp_number").eq("id", CLINIC_A_ID).single()).data).toEqual(before);
+
+    const ok = await u.adminA.client.rpc("update_my_clinic_contact", { p_phone: "+924200000000", p_whatsapp: before!.whatsapp_number ?? "" });
+    expect(ok.error).toBeNull();
+    const { data: b } = await service.from("clinics").select("phone").eq("id", CLINIC_B_ID).single();
+    expect(b!.phone).not.toBe("+924200000000");
+    await u.adminA.client.rpc("update_my_clinic_contact", { p_phone: before!.phone ?? "", p_whatsapp: before!.whatsapp_number ?? "" });
   });
 });
