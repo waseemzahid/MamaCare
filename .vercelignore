@@ -1,0 +1,6 @@
+.env*
+!.env.example
+.seed-secrets*.json
+supabase/.temp
+node_modules
+.next
