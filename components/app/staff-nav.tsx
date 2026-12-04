@@ -12,6 +12,7 @@ import {
   Receipt,
   Settings,
   Syringe,
+  BellRing,
   UserCog,
   Users,
 } from "lucide-react";
@@ -23,6 +24,7 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Pregnancies: HeartPulse,
   Appointments: CalendarDays,
   Vaccines: Syringe,
+  Reminders: BellRing,
   Children: Baby,
   Billing: Receipt,
   Dispensary: Pill,

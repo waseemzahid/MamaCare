@@ -11,12 +11,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   CLINIC_A_ID, CLINIC_B_ID, FAMILY_A_ID, FAMILY_B_ID, PERSON_A3_ID, PERSON_A_HUSBAND_ID, PERSON_A_ID, PERSON_B_ID,
-  PREGNANCY_A_ID,
+  PREGNANCY_A_ID, PREGNANCY_B_ID, APPOINTMENT_A_ID, BABY_A_ID,
 } from "../../scripts/lib/fixtures";
 import { anonClient, RLS_DENIED, service, signIn, type SignedIn } from "../helpers/supabase";
 
 const CLINIC_TABLES = [
   "staff", "audit_log", "families", "persons", "relationships", "medical_history", "consents", "pregnancies",
+  "visits", "reports", "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders",
 ] as const; // carry clinic_id; no platform-admin policy
 const PLATFORM_TABLES = ["clinics", "subscriptions", "platform_admins", "platform_audit_log"] as const;
 const ALL_TABLES = [...CLINIC_TABLES, ...PLATFORM_TABLES];
@@ -51,6 +52,8 @@ afterAll(async () => {
 
 /** Everything that belongs to a clinic, read with the secret key, for before/after comparison. */
 async function snapshot(clinicId: string) {
+  const more = ["visits", "reports", "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders"];
+  const extra = await Promise.all(more.map((t) => service.from(t).select("*").eq("clinic_id", clinicId).order("id")));
   const [clinic, sub, staff, audit, admins, families, persons, rels, history, consents, pregs] = await Promise.all([
     service.from("clinics").select("*").eq("id", clinicId).single(),
     service.from("subscriptions").select("*").eq("clinic_id", clinicId).single(),
@@ -68,6 +71,7 @@ async function snapshot(clinicId: string) {
     clinic: clinic.data, sub: sub.data, staff: staff.data, auditCount: audit.count, admins: admins.data,
     families: families.data, persons: persons.data,
     relationships: rels.data, medical_history: history.data, consents: consents.data, pregnancies: pregs.data,
+    ...Object.fromEntries(more.map((t, i) => [t, extra[i].data])),
   };
 }
 
@@ -83,6 +87,8 @@ function readClinicRows(client: SupabaseClient, table: string, clinicId: string)
   if (table === "platform_admins" || table === "platform_audit_log") return client.from(table).select("*");
   return client.from(table).select("*").eq("clinic_id", clinicId);
 }
+
+const personOf = (clinicId: string) => (clinicId === CLINIC_A_ID ? PERSON_A_ID : PERSON_B_ID);
 
 function insertInto(client: SupabaseClient, table: string, clinicId: string, actorId: string) {
   switch (table) {
@@ -128,6 +134,31 @@ function insertInto(client: SupabaseClient, table: string, clinicId: string, act
       return client.from("pregnancies").insert({
         clinic_id: clinicId, person_id: clinicId === CLINIC_A_ID ? PERSON_A_ID : PERSON_B_ID, lmp: "2026-10-01",
       });
+    case "visits":
+      return client.from("visits").insert({ clinic_id: clinicId, person_id: personOf(clinicId), bp_systolic: 120, bp_diastolic: 80 });
+    case "reports":
+      return client.from("reports").insert({
+        clinic_id: clinicId, person_id: personOf(clinicId), title: "Forged", mime_type: "application/pdf", size_bytes: 10,
+        storage_path: `${clinicId}/${personOf(clinicId)}/forged.pdf`,
+      });
+    case "appointments":
+      return client.from("appointments").insert({ clinic_id: clinicId, person_id: personOf(clinicId), scheduled_on: "2027-01-10" });
+    case "vaccine_schedule_templates":
+      return client.from("vaccine_schedule_templates").insert({ clinic_id: clinicId, vaccine_name: "Forged", offset_days: 1 });
+    case "deliveries":
+      return client.from("deliveries").insert({
+        clinic_id: clinicId, pregnancy_id: clinicId === CLINIC_A_ID ? PREGNANCY_A_ID : PREGNANCY_B_ID,
+        mother_id: personOf(clinicId), baby_id: personOf(clinicId), delivered_on: "2026-11-01", mode: "normal",
+      });
+    case "vaccinations":
+      return client.from("vaccinations").insert({ clinic_id: clinicId, person_id: personOf(clinicId), vaccine_name: "Forged", due_on: "2027-01-01" });
+    case "growth_records":
+      return client.from("growth_records").insert({ clinic_id: clinicId, person_id: personOf(clinicId), weight_kg: 3 });
+    case "reminders":
+      return client.from("reminders").insert({
+        clinic_id: clinicId, person_id: personOf(clinicId), kind: "checkup", source_id: crypto.randomUUID(),
+        event_on: "2027-01-02", remind_on: "2027-01-01", message: "Forged",
+      });
     case "platform_admins":
       return client.from("platform_admins").insert({ user_id: actorId });
     case "platform_audit_log":
@@ -148,6 +179,14 @@ const UPDATE_VALUES: Record<string, Record<string, unknown>> = {
   medical_history: { details: "Hacked" },
   consents: { granted: false },
   pregnancies: { risk_notes: "Hacked" },
+  visits: { notes: "Hacked" },
+  reports: { title: "Hacked" },
+  appointments: { notes: "Hacked" },
+  vaccine_schedule_templates: { vaccine_name: "Hacked" },
+  deliveries: { notes: "Hacked" },
+  vaccinations: { notes: "Hacked" },
+  growth_records: { notes: "Hacked" },
+  reminders: { status: "skipped" },
   platform_admins: { created_at: new Date(0).toISOString() },
   platform_audit_log: { action: "tampered" },
 };
@@ -622,5 +661,198 @@ describe("family tree and clinical records", () => {
     expect(data ?? []).toHaveLength(0);
     const h = await u.doctorB.client.from("medical_history").select("id").eq("person_id", PERSON_A_ID);
     expect(h.data ?? []).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 7. Weeks 5-8: visits, reports + storage, appointments, delivery, vaccines, reminders
+// ---------------------------------------------------------------------------
+describe("visits, files, queue, delivery and reminders", () => {
+  const cleanup: { table: string; id: string }[] = [];
+  const files: string[] = [];
+  afterAll(async () => {
+    for (const c of cleanup.reverse()) await service.from(c.table).delete().eq("id", c.id);
+    if (files.length) await service.storage.from("reports").remove(files);
+  });
+  const pdf = () => new Blob(["%PDF-1.4 fake test file"], { type: "application/pdf" });
+
+  it("the receptionist never reads visits, reports, deliveries or growth; sees queue and vaccines", async () => {
+    const c = u.receptionA.client;
+    for (const t of ["visits", "reports", "deliveries", "growth_records"]) {
+      expect((await c.from(t).select("id")).data ?? [], t).toHaveLength(0);
+    }
+    expect((await c.from("appointments").select("id")).data!.length).toBeGreaterThanOrEqual(1);
+    expect((await c.from("vaccinations").select("id")).data!.length).toBeGreaterThanOrEqual(1);
+    expect((await c.from("vaccine_schedule_templates").select("id")).data!.length).toBeGreaterThanOrEqual(19);
+  });
+
+  it.each(["visits", "appointments", "vaccinations", "reminders", "vaccine_schedule_templates"])("the dispenser reads nothing from %s", async (t) => {
+    expect((await u.dispenserA.client.from(t).select("id")).data ?? []).toHaveLength(0);
+  });
+
+  it("only a doctor (or Clinic Admin) writes a prescription; authors cannot be forged", async () => {
+    const rx = [{ medicine: "Fake tablet", dose: "1", frequency: "OD", duration: "5 days", instructions: "" }];
+    const nurse = await u.nurseA.client.from("visits").insert({ person_id: PERSON_A3_ID, prescription: rx }).select();
+    expect(nurse.error?.code).toBe(RLS_DENIED);
+
+    const vit = await u.nurseA.client.from("visits").insert({ person_id: PERSON_A3_ID, bp_systolic: 120, bp_diastolic: 80, recorded_by: u.doctorA.userId })
+      .select("id, recorded_by, prescribed_by").single();
+    expect(vit.error).toBeNull();
+    cleanup.push({ table: "visits", id: vit.data!.id });
+    expect(vit.data).toMatchObject({ recorded_by: u.nurseA.userId, prescribed_by: null });
+    const nurseRx = await u.nurseA.client.from("visits").update({ prescription: rx }).eq("id", vit.data!.id).select();
+    expect(nurseRx.error?.code).toBe(RLS_DENIED);
+
+    const doc = await u.doctorA.client.from("visits").update({ prescription: rx, prescribed_by: u.nurseA.userId }).eq("id", vit.data!.id)
+      .select("prescribed_by, recorded_by").single();
+    expect(doc.error).toBeNull();
+    expect(doc.data).toMatchObject({ prescribed_by: u.doctorA.userId, recorded_by: u.nurseA.userId });
+  });
+
+  it("a visit cannot point at another patient's pregnancy", async () => {
+    const r = await u.doctorA.client.from("visits").insert({ person_id: PERSON_A3_ID, pregnancy_id: PREGNANCY_A_ID }).select();
+    expect(r.error?.code).toBe("23503");
+  });
+
+  it("report files: own clinic folder only, clinical staff only, PDFs/photos only", async () => {
+    const own = `${CLINIC_A_ID}/${PERSON_A_ID}/isolation-${Date.now()}.pdf`;
+    const up = await u.doctorA.client.storage.from("reports").upload(own, pdf(), { contentType: "application/pdf" });
+    expect(up.error).toBeNull();
+    files.push(own);
+
+    const other = await u.doctorA.client.storage.from("reports").upload(`${CLINIC_B_ID}/${PERSON_B_ID}/x-${Date.now()}.pdf`, pdf(), { contentType: "application/pdf" });
+    expect(other.error).not.toBeNull();
+    const rec = await u.receptionA.client.storage.from("reports").upload(`${CLINIC_A_ID}/${PERSON_A_ID}/r-${Date.now()}.pdf`, pdf(), { contentType: "application/pdf" });
+    expect(rec.error).not.toBeNull();
+    const txt = await u.doctorA.client.storage.from("reports").upload(`${CLINIC_A_ID}/${PERSON_A_ID}/t-${Date.now()}.txt`, new Blob(["x"], { type: "text/plain" }), { contentType: "text/plain" });
+    expect(txt.error).not.toBeNull();
+
+    const listB = await u.doctorB.client.storage.from("reports").list(`${CLINIC_A_ID}/${PERSON_A_ID}`);
+    expect(listB.data ?? []).toHaveLength(0);
+    const dl = await u.doctorB.client.storage.from("reports").download(own);
+    expect(dl.error).not.toBeNull();
+    const signed = await u.doctorB.client.storage.from("reports").createSignedUrl(own, 60);
+    expect(signed.data).toBeNull();
+    const ownDl = await u.doctorA.client.storage.from("reports").download(own);
+    expect(ownDl.error).toBeNull();
+
+    const row = await u.doctorA.client.from("reports").insert({
+      person_id: PERSON_A_ID, title: "Wrong folder", mime_type: "application/pdf", size_bytes: 10, storage_path: `${CLINIC_B_ID}/${PERSON_A_ID}/x.pdf`,
+    }).select();
+    expect(row.error?.code).toBe("23514");
+    const ok = await u.doctorA.client.from("reports").insert({
+      person_id: PERSON_A_ID, title: "Isolation test report", mime_type: "application/pdf", size_bytes: 24, storage_path: own,
+    }).select("id").single();
+    expect(ok.error).toBeNull();
+    cleanup.push({ table: "reports", id: ok.data!.id });
+    expect((await u.superAdmin.client.storage.from("reports").list(`${CLINIC_A_ID}/${PERSON_A_ID}`)).data ?? []).toHaveLength(0);
+  });
+
+  it("tokens follow arrival order, per clinic and day, and never change", async () => {
+    const c = u.receptionA.client;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    const a = await c.from("appointments").insert({ person_id: PERSON_A3_ID, scheduled_on: today, status: "checked_in" }).select("id, token_no").single();
+    const b = await c.from("appointments").insert({ person_id: PERSON_A_ID, scheduled_on: today, status: "checked_in" }).select("id, token_no").single();
+    expect(a.error).toBeNull();
+    expect(b.error).toBeNull();
+    cleanup.push({ table: "appointments", id: a.data!.id }, { table: "appointments", id: b.data!.id });
+    expect(b.data!.token_no).toBe(a.data!.token_no! + 1);
+    await c.from("appointments").update({ token_no: 999, scheduled_on: "2027-02-01" }).eq("id", a.data!.id);
+    const again = await service.from("appointments").select("token_no, scheduled_on").eq("id", a.data!.id).single();
+    expect(again.data).toEqual({ token_no: a.data!.token_no, scheduled_on: today });
+    const forged = await c.from("appointments").insert({ person_id: PERSON_A_ID, scheduled_on: today, token_no: 1 }).select("id, token_no").single();
+    expect(forged.error).toBeNull();
+    cleanup.push({ table: "appointments", id: forged.data!.id });
+    expect(forged.data!.token_no).toBeNull();
+  });
+
+  it("cannot book another clinic's doctor", async () => {
+    const { data: docB } = await service.from("staff").select("id").eq("user_id", u.doctorB.userId).single();
+    const r = await u.receptionA.client.from("appointments").insert({ person_id: PERSON_A_ID, scheduled_on: "2027-01-15", doctor_id: docB!.id }).select();
+    expect(r.error?.code).toBe("23514");
+  });
+
+  it("record_delivery: babies, links, EPI schedule and birth weight in one transaction; clinical staff only", async () => {
+    const c = u.doctorA.client;
+    const mom = await c.from("persons").insert({ family_id: FAMILY_A_ID, full_name: "Isolation Delivery Mother", sex: "female" }).select("id").single();
+    cleanup.push({ table: "persons", id: mom.data!.id });
+    const preg = await c.from("pregnancies").insert({ person_id: mom.data!.id, lmp: "2026-03-01" }).select("id").single();
+    expect(preg.error).toBeNull();
+    cleanup.push({ table: "pregnancies", id: preg.data!.id });
+    const args = {
+      p_pregnancy_id: preg.data!.id, p_delivered_on: "2026-12-01", p_time: null, p_mode: "c_section", p_notes: null,
+      p_babies: [{ name: "Isolation Twin 1", sex: "female", birth_weight_g: 2500 }, { name: "", sex: "male", birth_weight_g: null }],
+    };
+    expect((await u.receptionA.client.rpc("record_delivery", args)).error?.code).toBe(RLS_DENIED);
+
+    const { data: babies, error } = await c.rpc("record_delivery", args);
+    expect(error).toBeNull();
+    expect(babies).toHaveLength(2);
+    const ids = babies as string[];
+    const { data: rows } = await service.from("persons").select("id, clinic_id, family_id, full_name, date_of_birth").in("id", ids);
+    expect(rows!.every((r) => r.clinic_id === CLINIC_A_ID && r.family_id === FAMILY_A_ID && r.date_of_birth === "2026-12-01")).toBe(true);
+    expect(rows!.map((r) => r.full_name)).toContain("Baby of Isolation Delivery Mother");
+    const { count: templates } = await service.from("vaccine_schedule_templates").select("id", { count: "exact", head: true })
+      .eq("clinic_id", CLINIC_A_ID).eq("is_active", true).eq("is_optional", false);
+    for (const id of ids) {
+      const { count } = await service.from("vaccinations").select("id", { count: "exact", head: true }).eq("person_id", id);
+      expect(count).toBe(templates);
+      const link = await service.from("relationships").select("relation").eq("person_id", mom.data!.id).eq("relative_id", id).single();
+      expect(["son", "daughter"]).toContain(link.data!.relation);
+    }
+    const g = await service.from("growth_records").select("weight_kg").eq("person_id", ids[0]).single();
+    expect(Number(g.data!.weight_kg)).toBe(2.5);
+    expect((await service.from("pregnancies").select("status").eq("id", preg.data!.id).single()).data!.status).toBe("delivered");
+    expect((await c.rpc("record_delivery", args)).error).not.toBeNull();
+
+    // clean up (children first)
+    for (const id of ids) {
+      await service.from("vaccinations").delete().eq("person_id", id);
+      await service.from("growth_records").delete().eq("person_id", id);
+      await service.from("deliveries").delete().eq("baby_id", id);
+      await service.from("relationships").delete().eq("relative_id", id);
+      await service.from("persons").delete().eq("id", id);
+    }
+  });
+
+  it("vaccines: the front desk sees them, clinical staff record them (given_by stamped)", async () => {
+    const { data: v } = await service.from("vaccinations").select("id").eq("person_id", BABY_A_ID).is("given_on", null).order("due_on").limit(1).single();
+    const rec = await u.receptionA.client.from("vaccinations").update({ given_on: "2026-12-01" }).eq("id", v!.id).select();
+    expect(rec.error === null ? rec.data : []).toHaveLength(0);
+    const nurse = await u.nurseA.client.from("vaccinations").update({ given_on: "2026-12-01", given_by: u.doctorA.userId }).eq("id", v!.id).select("given_by").single();
+    expect(nurse.error).toBeNull();
+    expect(nurse.data!.given_by).toBe(u.nurseA.userId);
+    await u.nurseA.client.from("vaccinations").update({ given_on: null }).eq("id", v!.id);
+    expect((await service.from("vaccinations").select("given_on, given_by").eq("id", v!.id).single()).data).toEqual({ given_on: null, given_by: null });
+  });
+
+  it("vaccine schedule: only the Clinic Admin (aal2) changes it", async () => {
+    expect((await u.doctorA.client.from("vaccine_schedule_templates").insert({ vaccine_name: "Doctor vaccine", offset_days: 30 })).error?.code).toBe(RLS_DENIED);
+    expect((await u.adminAAal1.client.from("vaccine_schedule_templates").insert({ vaccine_name: "aal1 vaccine", offset_days: 30 })).error?.code).toBe(RLS_DENIED);
+    const ok = await u.adminA.client.from("vaccine_schedule_templates").insert({ vaccine_name: "Isolation optional", offset_days: 365, is_optional: true }).select("id, clinic_id").single();
+    expect(ok.error).toBeNull();
+    expect(ok.data!.clinic_id).toBe(CLINIC_A_ID);
+    cleanup.push({ table: "vaccine_schedule_templates", id: ok.data!.id });
+  });
+
+  it("reminders: generated per clinic, idempotent, only status can change, front desk only", async () => {
+    const gen = await u.receptionA.client.rpc("generate_my_reminders");
+    expect(gen.error).toBeNull();
+    expect((await u.receptionA.client.rpc("generate_my_reminders")).data).toBe(0);
+    for (const who of ["dispenserA", "superAdmin"] as const) {
+      expect((await u[who].client.rpc("generate_my_reminders")).error?.code, who).toBe(RLS_DENIED);
+    }
+    const { data: mine } = await u.receptionA.client.from("reminders").select("id, kind, source_id, recipient_phone, message, clinic_id").eq("source_id", APPOINTMENT_A_ID);
+    expect(mine).toHaveLength(1);
+    expect(mine![0]).toMatchObject({ kind: "checkup", recipient_phone: "+923000000001", clinic_id: CLINIC_A_ID });
+    expect(mine![0].message).toContain("Test Mother A");
+    expect((await u.receptionB.client.from("reminders").select("id").eq("source_id", APPOINTMENT_A_ID)).data ?? []).toHaveLength(0);
+
+    const upd = await u.receptionA.client.from("reminders").update({ status: "sent", message: "Tampered", recipient_phone: "+923009999999", sent_by: u.doctorA.userId })
+      .eq("id", mine![0].id).select("status, message, recipient_phone, sent_by").single();
+    expect(upd.error).toBeNull();
+    expect(upd.data).toMatchObject({ status: "sent", message: mine![0].message, recipient_phone: "+923000000001", sent_by: u.receptionA.userId });
+    await u.receptionA.client.from("reminders").update({ status: "pending" }).eq("id", mine![0].id);
+    expect((await u.receptionA.client.from("reminders").delete().eq("id", mine![0].id).select()).data ?? []).toHaveLength(0);
   });
 });

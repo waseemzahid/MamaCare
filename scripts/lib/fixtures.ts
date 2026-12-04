@@ -85,3 +85,18 @@ export const SEED_PREGNANCIES = [
   { id: "9a000000-0000-4000-8000-0000000000a2", clinic_id: CLINIC_A_ID, person_id: PERSON_A3_ID, lmpDaysAgo: 37 * 7 + 4, gravida: 1, para: 0, c_sections: 0, risk_level: "high", risk_notes: "Fake: anaemia" },
   { id: PREGNANCY_B_ID, clinic_id: CLINIC_B_ID, person_id: PERSON_B_ID, lmpDaysAgo: 10 * 7, gravida: 1, para: 0, c_sections: 0, risk_level: "low", risk_notes: null },
 ];
+
+// Weeks 5-8 FAKE data (dates are relative to the seed day).
+export const PERSON_A4_ID = "ea000000-0000-4000-8000-0000000000a4";   // mother who delivered
+export const BABY_A_ID = "ea000000-0000-4000-8000-0000000000a5";
+export const PREGNANCY_A4_ID = "9a000000-0000-4000-8000-0000000000a4";
+export const DELIVERY_A_ID = "5a000000-0000-4000-8000-0000000000a1";
+export const VISIT_A_IDS = [
+  "4a000000-0000-4000-8000-0000000000a1",
+  "4a000000-0000-4000-8000-0000000000a2",
+  "4a000000-0000-4000-8000-0000000000a3",
+];
+export const APPOINTMENT_A_ID = "3a000000-0000-4000-8000-0000000000a1";
+export const APPOINTMENT_A3_ID = "3a000000-0000-4000-8000-0000000000a3";
+export const APPOINTMENT_B_ID = "3b000000-0000-4000-8000-0000000000b1";
+export const BABY_AGE_DAYS = 50;

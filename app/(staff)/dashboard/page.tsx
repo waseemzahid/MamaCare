@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, Baby, ShieldCheck, ShieldAlert, Users } from "lucide-react";
+import { ArrowRight, Baby, BellRing, CalendarDays, ShieldCheck, ShieldAlert, Syringe, Users } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { Panel } from "@/components/app/panel";
 import { StatCard } from "@/components/app/stat-card";
@@ -8,7 +8,7 @@ import { StatusChip } from "@/components/app/status-chip";
 import { requireStaff } from "@/lib/auth/dal";
 import { isClinical } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/labels";
-import { RISK_TONE, formatGa, gestationalAge, workingEdd } from "@/lib/pregnancy";
+import { RISK_TONE, addDays, formatGa, gestationalAge, pkToday, workingEdd } from "@/lib/pregnancy";
 import { ROLE_LABELS, type StaffRole } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,24 +16,24 @@ export const metadata = { title: "Today" };
 
 const ROLE_FOCUS: Record<StaffRole, { title: string; text: string; week: number }[]> = {
   clinic_admin: [
-    { title: "Team and permissions", text: "Invite doctors, receptionists, nurses and dispensers.", week: 2 },
-    { title: "Family tree", text: "Link husband, children and in-laws, with consent.", week: 3 },
-    { title: "Pregnancy dashboard", text: "EDD from LMP, gestational week and who is due soon.", week: 4 },
+    { title: "Visits and prescriptions", text: "Vitals, BP charts, reports and printable prescriptions.", week: 5 },
+    { title: "Delivery and vaccines", text: "Baby profile and EPI schedule created automatically.", week: 7 },
+    { title: "Billing and packages", text: "Delivery packages, advances, invoices and savings plans.", week: 9 },
   ],
   doctor: [
-    { title: "Pregnancy dashboard", text: "EDD from LMP, gestational week and risk flags.", week: 4 },
-    { title: "Visits and prescriptions", text: "Vitals, BP charts and prescriptions as PDF.", week: 5 },
-    { title: "Family and medical history", text: "Conditions, allergies, thalassemia and family links.", week: 3 },
+    { title: "Visits and prescriptions", text: "Vitals, BP and weight charts, prescription PDF.", week: 5 },
+    { title: "Delivery record", text: "Saving a delivery creates the baby and the vaccine schedule.", week: 7 },
+    { title: "High-risk list", text: "Every morning, the patients to review first.", week: 11 },
   ],
   receptionist: [
-    { title: "Families and consent", text: "Add relatives and record who may receive updates.", week: 3 },
-    { title: "Queue and tokens", text: "Today's appointments with token numbers.", week: 6 },
-    { title: "Reminders", text: "One-tap “Send on WhatsApp” reminders.", week: 8 },
+    { title: "Queue and tokens", text: "Check patients in; tokens follow arrival order.", week: 6 },
+    { title: "Reminders", text: "One-tap “Send on WhatsApp” from the clinic phone.", week: 8 },
+    { title: "Billing", text: "Advances, invoices and instalments.", week: 9 },
   ],
   nurse: [
-    { title: "Vitals", text: "Record BP, weight and Hb for each visit.", week: 5 },
-    { title: "Pregnancy dashboard", text: "Gestational week and due dates at a glance.", week: 4 },
-    { title: "Growth records", text: "Weight, height and head circumference.", week: 7 },
+    { title: "Vitals", text: "Record BP, weight, Hb and fetal heart rate.", week: 5 },
+    { title: "Vaccinations due", text: "EPI schedule for every child, mark given in one tap.", week: 7 },
+    { title: "Growth records", text: "Weight, height and head circumference charts.", week: 7 },
   ],
   dispenser: [
     { title: "Medicine sales", text: "Receipts and sales from the dispensary.", week: 10 },
@@ -56,6 +56,15 @@ async function Today() {
   const { count: teamCount } = await supabase.from("staff").select("id", { count: "exact", head: true });
   const canSeePatients = ctx.staff.role !== "dispenser";
   const clinical = isClinical(ctx);
+  const todayIso = pkToday();
+  const [{ count: waitingCount }, { count: bookedToday }, { count: remindersPending }, { count: vaccinesWeek }] = canSeePatients
+    ? await Promise.all([
+        supabase.from("appointments").select("id", { count: "exact", head: true }).eq("scheduled_on", todayIso).eq("status", "checked_in"),
+        supabase.from("appointments").select("id", { count: "exact", head: true }).eq("scheduled_on", todayIso).not("status", "in", "(cancelled,no_show)"),
+        supabase.from("reminders").select("id", { count: "exact", head: true }).eq("status", "pending").gte("event_on", todayIso),
+        supabase.from("vaccinations").select("id", { count: "exact", head: true }).is("given_on", null).lte("due_on", addDays(todayIso, 7)),
+      ])
+    : [{ count: null }, { count: null }, { count: null }, { count: null }];
   const { data: pregs } = clinical
     ? await supabase.from("pregnancies").select("id, edd_by_lmp, ultrasound_edd, risk_level, persons(full_name)").eq("status", "active").limit(1000)
     : { data: null };
@@ -96,7 +105,7 @@ async function Today() {
         ) : (
           clinical
             ? <StatCard label="Active pregnancies" value={pregs?.length ?? 0} hint={`${dueSoon.length} due in the next 30 days`} tone="teal" icon={<Baby className="size-4" />} />
-            : <StatCard label="Today’s queue" value="–" hint="Appointments arrive in week 6" tone="paper" />
+            : <StatCard label="Today’s queue" value={bookedToday ?? "–"} hint={`${waitingCount ?? 0} waiting now`} tone="teal" icon={<CalendarDays className="size-4" />} />
         )}
         <StatCard
           label="2-step login"
@@ -115,6 +124,22 @@ async function Today() {
           <Link href="/mfa" className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-ink hover:underline">
             Turn it on <ArrowRight className="size-4" />
           </Link>
+        </div>
+      )}
+
+      {canSeePatients && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            { href: "/dashboard/appointments", icon: CalendarDays, label: "Queue today", value: `${bookedToday ?? 0} booked · ${waitingCount ?? 0} waiting` },
+            { href: "/dashboard/reminders", icon: BellRing, label: "Reminders to send", value: `${remindersPending ?? 0} pending` },
+            { href: "/dashboard/vaccines", icon: Syringe, label: "Vaccines", value: `${vaccinesWeek ?? 0} due or overdue this week` },
+          ].map((q) => (
+            <Link key={q.href} href={q.href} className="flex items-center gap-3 rounded-2xl bg-paper px-4 py-3 ring-1 ring-border transition hover:-translate-y-0.5 hover:shadow-md">
+              <span className="flex size-10 items-center justify-center rounded-full bg-blush text-terracotta"><q.icon className="size-4" /></span>
+              <span><span className="block text-sm font-semibold text-plum">{q.label}</span><span className="block text-xs text-ink-soft">{q.value}</span></span>
+              <ArrowRight className="ml-auto size-4 text-ink-soft" />
+            </Link>
+          ))}
         </div>
       )}
 
@@ -150,8 +175,8 @@ async function Today() {
         <div className="grid gap-4 md:grid-cols-3">
           {ROLE_FOCUS[ctx.staff.role].map((item) => (
             <div key={item.title} className="flex flex-col gap-2 rounded-xl bg-cream p-4 ring-1 ring-border">
-              <StatusChip tone={item.week <= 4 ? "success" : "neutral"}>
-                {item.week <= 4 ? "Live now" : `Week ${item.week}`}
+              <StatusChip tone={item.week <= 8 ? "success" : "neutral"}>
+                {item.week <= 8 ? "Live now" : `Week ${item.week}`}
               </StatusChip>
               <p className="font-display text-lg font-semibold text-plum">{item.title}</p>
               <p className="text-sm text-muted-foreground">{item.text}</p>

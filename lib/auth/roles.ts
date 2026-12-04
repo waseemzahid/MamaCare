@@ -28,8 +28,9 @@ type NavItem = { label: string; href?: string; week: number };
 const TODAY: NavItem = { label: "Today", href: "/dashboard", week: 1 };
 const PATIENTS: NavItem = { label: "Patients", href: "/dashboard/patients", week: 2 };
 const PREGNANCIES: NavItem = { label: "Pregnancies", href: "/dashboard/pregnancies", week: 4 };
-const APPOINTMENTS: NavItem = { label: "Appointments", week: 6 };
-const VACCINES: NavItem = { label: "Vaccines", week: 7 };
+const APPOINTMENTS: NavItem = { label: "Appointments", href: "/dashboard/appointments", week: 6 };
+const VACCINES: NavItem = { label: "Vaccines", href: "/dashboard/vaccines", week: 7 };
+const REMINDERS: NavItem = { label: "Reminders", href: "/dashboard/reminders", week: 8 };
 const BILLING: NavItem = { label: "Billing", week: 9 };
 const DISPENSARY: NavItem = { label: "Dispensary", week: 10 };
 const REPORTS: NavItem = { label: "Reports", week: 11 };
@@ -41,9 +42,9 @@ const SETTINGS: NavItem = { label: "Settings", href: "/dashboard/settings", week
  * Hiding a link is never the access control itself: pages and RLS enforce it.
  */
 export const NAV_BY_ROLE: Record<StaffRole, NavItem[]> = {
-  clinic_admin: [TODAY, PATIENTS, PREGNANCIES, APPOINTMENTS, VACCINES, BILLING, DISPENSARY, REPORTS, STAFF, SETTINGS],
+  clinic_admin: [TODAY, PATIENTS, PREGNANCIES, APPOINTMENTS, VACCINES, REMINDERS, BILLING, DISPENSARY, REPORTS, STAFF, SETTINGS],
   doctor: [TODAY, PATIENTS, PREGNANCIES, APPOINTMENTS, VACCINES, REPORTS],
-  receptionist: [TODAY, PATIENTS, APPOINTMENTS, BILLING],
-  nurse: [TODAY, PATIENTS, PREGNANCIES, VACCINES],
+  receptionist: [TODAY, PATIENTS, APPOINTMENTS, VACCINES, REMINDERS, BILLING],
+  nurse: [TODAY, PATIENTS, PREGNANCIES, APPOINTMENTS, VACCINES, REMINDERS],
   dispenser: [TODAY, DISPENSARY],
 };

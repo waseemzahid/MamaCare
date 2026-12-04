@@ -12,6 +12,8 @@ import { assertFakeDataTarget, env } from "./lib/env";
 import {
   SEED_CLINICS, SEED_CONSENTS, SEED_FAMILIES, SEED_MEDICAL_HISTORY, SEED_PERSONS, SEED_PREGNANCIES,
   SEED_RELATIONSHIPS, SEED_SECRETS_FILE, SEED_THALASSEMIA, SEED_USERS,
+  APPOINTMENT_A3_ID, APPOINTMENT_A_ID, APPOINTMENT_B_ID, BABY_AGE_DAYS, BABY_A_ID, CLINIC_A_ID, CLINIC_B_ID,
+  DELIVERY_A_ID, PERSON_A3_ID, PERSON_A4_ID, PERSON_A_ID, PERSON_B_ID, PREGNANCY_A4_ID, PREGNANCY_A_ID, VISIT_A_IDS,
 } from "./lib/fixtures";
 import { totp } from "./lib/totp";
 
@@ -140,6 +142,55 @@ async function main() {
     "upsert pregnancies",
   );
   console.log(`  ✓ family links, medical history, consent and ${SEED_PREGNANCIES.length} fake pregnancies`);
+
+  // Weeks 5-8 (all FAKE): visits, appointments, a delivered baby with EPI schedule and growth.
+  const day = (offset: number) => new Date(today.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+  const lmpA = -(SEED_PREGNANCIES[0].lmpDaysAgo);
+  const rx = [
+    { medicine: "Tab. Folic acid 5 mg", dose: "1 tab", frequency: "Once daily (OD)", duration: "30 days", instructions: "" },
+    { medicine: "Tab. Iron + folic acid", dose: "1 tab", frequency: "Once daily (OD)", duration: "30 days", instructions: "After meal" },
+  ];
+  check(await admin.from("visits").upsert([
+    { id: VISIT_A_IDS[0], clinic_id: CLINIC_A_ID, person_id: PERSON_A_ID, pregnancy_id: PREGNANCY_A_ID, visit_date: day(lmpA + 12 * 7), bp_systolic: 110, bp_diastolic: 70, weight_kg: 58, hb: 11.2, fetal_heart_rate: null, complaints: "Fake: nausea", prescription: [] },
+    { id: VISIT_A_IDS[1], clinic_id: CLINIC_A_ID, person_id: PERSON_A_ID, pregnancy_id: PREGNANCY_A_ID, visit_date: day(lmpA + 20 * 7), bp_systolic: 118, bp_diastolic: 76, weight_kg: 61.5, hb: 10.6, fetal_heart_rate: 146, prescription: [] },
+    { id: VISIT_A_IDS[2], clinic_id: CLINIC_A_ID, person_id: PERSON_A_ID, pregnancy_id: PREGNANCY_A_ID, visit_date: day(-2), bp_systolic: 142, bp_diastolic: 92, weight_kg: 64, hb: 9.8, fetal_heart_rate: 142, prescription: rx, advice: "Fake: rest, low salt, come back if headache or swelling" },
+  ]), "upsert visits");
+  check(await admin.from("appointments").upsert([
+    { id: APPOINTMENT_A_ID, clinic_id: CLINIC_A_ID, person_id: PERSON_A_ID, scheduled_on: day(1), scheduled_time: "10:30", purpose: "anc_visit", status: "scheduled" },
+    { id: APPOINTMENT_A3_ID, clinic_id: CLINIC_A_ID, person_id: PERSON_A3_ID, scheduled_on: day(0), purpose: "checkup", status: "scheduled" },
+    { id: APPOINTMENT_B_ID, clinic_id: CLINIC_B_ID, person_id: PERSON_B_ID, scheduled_on: day(1), purpose: "anc_visit", status: "scheduled" },
+  ]), "upsert appointments");
+
+  const birth = day(-BABY_AGE_DAYS);
+  check(await admin.from("persons").upsert([
+    { id: PERSON_A4_ID, clinic_id: CLINIC_A_ID, family_id: "fa000000-0000-4000-8000-0000000000a2", full_name: "Test Mother A4", sex: "female", date_of_birth: "1999-05-05", phone: "+923000000004" },
+    { id: BABY_A_ID, clinic_id: CLINIC_A_ID, family_id: "fa000000-0000-4000-8000-0000000000a2", full_name: "Test Baby A", sex: "male", date_of_birth: birth },
+  ]), "upsert mother A4 + baby");
+  check(await admin.from("pregnancies").upsert({
+    id: PREGNANCY_A4_ID, clinic_id: CLINIC_A_ID, person_id: PERSON_A4_ID, lmp: day(-BABY_AGE_DAYS - 275), status: "delivered", ended_on: birth,
+  }), "upsert delivered pregnancy");
+  check(await admin.from("relationships").upsert({
+    id: "7a000000-0000-4000-8000-0000000000a5", clinic_id: CLINIC_A_ID, family_id: "fa000000-0000-4000-8000-0000000000a2",
+    person_id: PERSON_A4_ID, relative_id: BABY_A_ID, relation: "son",
+  }), "upsert baby link");
+  check(await admin.from("deliveries").upsert({
+    id: DELIVERY_A_ID, clinic_id: CLINIC_A_ID, pregnancy_id: PREGNANCY_A4_ID, mother_id: PERSON_A4_ID, baby_id: BABY_A_ID,
+    delivered_on: birth, mode: "normal", birth_weight_g: 3100,
+  }), "upsert delivery");
+  // Rebuild the baby's schedule from today's birth date (re-seeding moves the dates).
+  check(await admin.from("vaccinations").delete().eq("person_id", BABY_A_ID), "reset baby vaccines");
+  const { data: templates } = await admin.from("vaccine_schedule_templates").select("id, vaccine_name, dose_label, offset_days, is_optional")
+    .eq("clinic_id", CLINIC_A_ID).eq("is_active", true).eq("is_optional", false);
+  check(await admin.from("vaccinations").insert((templates ?? []).map((t) => ({
+    clinic_id: CLINIC_A_ID, person_id: BABY_A_ID, template_id: t.id, vaccine_name: t.vaccine_name, dose_label: t.dose_label,
+    due_on: day(-BABY_AGE_DAYS + t.offset_days), given_on: t.offset_days === 0 ? birth : null,
+  }))), "schedule baby vaccines");
+  check(await admin.from("growth_records").delete().eq("person_id", BABY_A_ID), "reset growth");
+  check(await admin.from("growth_records").insert([
+    { clinic_id: CLINIC_A_ID, person_id: BABY_A_ID, measured_on: birth, weight_kg: 3.1, height_cm: 49, head_cm: 34, notes: "Birth weight" },
+    { clinic_id: CLINIC_A_ID, person_id: BABY_A_ID, measured_on: day(-BABY_AGE_DAYS + 42), weight_kg: 4.6, height_cm: 55, head_cm: 37.5 },
+  ]), "growth records");
+  console.log("  ✓ visits, appointments, a delivered baby with EPI schedule and growth records");
 
   writeFileSync(SEED_SECRETS_FILE, JSON.stringify(secrets, null, 2));
   console.log(`Done. TOTP secrets for seeded accounts saved to ${SEED_SECRETS_FILE} (gitignored).`);
