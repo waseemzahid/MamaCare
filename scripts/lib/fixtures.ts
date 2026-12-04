@@ -51,3 +51,37 @@ export const SEED_PERSONS = [
   { id: "ea000000-0000-4000-8000-0000000000a3", clinic_id: CLINIC_A_ID, family_id: "fa000000-0000-4000-8000-0000000000a2", full_name: "Sample Patient A3", sex: "female", date_of_birth: "2001-01-20", phone: null, cnic: null, blood_group: "O+" },
   { id: PERSON_B_ID, clinic_id: CLINIC_B_ID, family_id: FAMILY_B_ID, full_name: "Test Mother B", sex: "female", date_of_birth: "1995-11-30", phone: "+923000000101", cnic: "0000000000101", blood_group: "A+" },
 ];
+
+// Week 3-4 FAKE clinical data. Pregnancy LMPs are set relative to the seed date.
+export const PERSON_A_HUSBAND_ID = "ea000000-0000-4000-8000-0000000000a2";
+export const PERSON_A3_ID = "ea000000-0000-4000-8000-0000000000a3";
+export const PREGNANCY_A_ID = "9a000000-0000-4000-8000-0000000000a1";
+export const PREGNANCY_B_ID = "9b000000-0000-4000-8000-0000000000b1";
+
+export const SEED_THALASSEMIA: Record<string, string> = {
+  [PERSON_A_ID]: "carrier",
+  [PERSON_A_HUSBAND_ID]: "carrier",
+  [PERSON_B_ID]: "normal",
+};
+
+export const SEED_RELATIONSHIPS = [
+  { id: "7a000000-0000-4000-8000-0000000000a1", clinic_id: CLINIC_A_ID, family_id: FAMILY_A_ID, person_id: PERSON_A_ID, relative_id: PERSON_A_HUSBAND_ID, relation: "husband" },
+];
+
+export const SEED_MEDICAL_HISTORY = [
+  { id: "8a000000-0000-4000-8000-0000000000a1", clinic_id: CLINIC_A_ID, person_id: PERSON_A_ID, condition: "hypertension", details: "Fake entry: mild, diet controlled", since_year: 2023 },
+  { id: "8a000000-0000-4000-8000-0000000000a2", clinic_id: CLINIC_A_ID, person_id: PERSON_A_ID, condition: "allergy", details: "Fake entry: penicillin", since_year: null },
+  { id: "8b000000-0000-4000-8000-0000000000b1", clinic_id: CLINIC_B_ID, person_id: PERSON_B_ID, condition: "thyroid", details: "Fake entry: hypothyroid", since_year: 2021 },
+];
+
+export const SEED_CONSENTS = [
+  { id: "6a000000-0000-4000-8000-0000000000a1", clinic_id: CLINIC_A_ID, family_id: FAMILY_A_ID, person_id: PERSON_A_ID, grantee_id: PERSON_A_HUSBAND_ID, scope: "appointments", granted: true },
+  { id: "6a000000-0000-4000-8000-0000000000a2", clinic_id: CLINIC_A_ID, family_id: FAMILY_A_ID, person_id: PERSON_A_ID, grantee_id: PERSON_A_HUSBAND_ID, scope: "delivery_updates", granted: true },
+];
+
+/** daysAgo = LMP this many days before the seed date. */
+export const SEED_PREGNANCIES = [
+  { id: PREGNANCY_A_ID, clinic_id: CLINIC_A_ID, person_id: PERSON_A_ID, lmpDaysAgo: 26 * 7 + 2, gravida: 2, para: 1, c_sections: 1, risk_level: "medium", risk_notes: "Fake: previous C-section" },
+  { id: "9a000000-0000-4000-8000-0000000000a2", clinic_id: CLINIC_A_ID, person_id: PERSON_A3_ID, lmpDaysAgo: 37 * 7 + 4, gravida: 1, para: 0, c_sections: 0, risk_level: "high", risk_notes: "Fake: anaemia" },
+  { id: PREGNANCY_B_ID, clinic_id: CLINIC_B_ID, person_id: PERSON_B_ID, lmpDaysAgo: 10 * 7, gravida: 1, para: 0, c_sections: 0, risk_level: "low", risk_notes: null },
+];

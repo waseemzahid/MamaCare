@@ -9,10 +9,15 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CLINIC_A_ID, CLINIC_B_ID, FAMILY_A_ID, FAMILY_B_ID, PERSON_A_ID, PERSON_B_ID } from "../../scripts/lib/fixtures";
+import {
+  CLINIC_A_ID, CLINIC_B_ID, FAMILY_A_ID, FAMILY_B_ID, PERSON_A3_ID, PERSON_A_HUSBAND_ID, PERSON_A_ID, PERSON_B_ID,
+  PREGNANCY_A_ID,
+} from "../../scripts/lib/fixtures";
 import { anonClient, RLS_DENIED, service, signIn, type SignedIn } from "../helpers/supabase";
 
-const CLINIC_TABLES = ["staff", "audit_log", "families", "persons"] as const; // carry clinic_id; no platform-admin policy
+const CLINIC_TABLES = [
+  "staff", "audit_log", "families", "persons", "relationships", "medical_history", "consents", "pregnancies",
+] as const; // carry clinic_id; no platform-admin policy
 const PLATFORM_TABLES = ["clinics", "subscriptions", "platform_admins", "platform_audit_log"] as const;
 const ALL_TABLES = [...CLINIC_TABLES, ...PLATFORM_TABLES];
 
@@ -46,7 +51,7 @@ afterAll(async () => {
 
 /** Everything that belongs to a clinic, read with the secret key, for before/after comparison. */
 async function snapshot(clinicId: string) {
-  const [clinic, sub, staff, audit, admins, families, persons] = await Promise.all([
+  const [clinic, sub, staff, audit, admins, families, persons, rels, history, consents, pregs] = await Promise.all([
     service.from("clinics").select("*").eq("id", clinicId).single(),
     service.from("subscriptions").select("*").eq("clinic_id", clinicId).single(),
     service.from("staff").select("*").eq("clinic_id", clinicId).order("id"),
@@ -54,11 +59,22 @@ async function snapshot(clinicId: string) {
     service.from("platform_admins").select("*"),
     service.from("families").select("*").eq("clinic_id", clinicId).order("id"),
     service.from("persons").select("*").eq("clinic_id", clinicId).order("id"),
+    service.from("relationships").select("*").eq("clinic_id", clinicId).order("id"),
+    service.from("medical_history").select("*").eq("clinic_id", clinicId).order("id"),
+    service.from("consents").select("*").eq("clinic_id", clinicId).order("id"),
+    service.from("pregnancies").select("*").eq("clinic_id", clinicId).order("id"),
   ]);
   return {
     clinic: clinic.data, sub: sub.data, staff: staff.data, auditCount: audit.count, admins: admins.data,
     families: families.data, persons: persons.data,
+    relationships: rels.data, medical_history: history.data, consents: consents.data, pregnancies: pregs.data,
   };
+}
+
+/** A write that was refused: RLS (42501), or for pregnancies the same-clinic patient check (23514). */
+function expectRefused(table: string, error: { code?: string } | null) {
+  const allowed = table === "pregnancies" ? [RLS_DENIED, "23514"] : [RLS_DENIED];
+  expect(allowed).toContain(error?.code);
 }
 
 /** Rows of `table` that belong to `clinicId`, as seen by `client`. */
@@ -88,6 +104,30 @@ function insertInto(client: SupabaseClient, table: string, clinicId: string, act
         family_id: clinicId === CLINIC_A_ID ? FAMILY_A_ID : FAMILY_B_ID,
         full_name: "Intruder patient",
       });
+    case "relationships":
+      return client.from("relationships").insert({
+        clinic_id: clinicId,
+        family_id: clinicId === CLINIC_A_ID ? FAMILY_A_ID : FAMILY_B_ID,
+        person_id: clinicId === CLINIC_A_ID ? PERSON_A_HUSBAND_ID : PERSON_B_ID,
+        relative_id: clinicId === CLINIC_A_ID ? PERSON_A_ID : PERSON_B_ID,
+        relation: "other",
+      });
+    case "medical_history":
+      return client.from("medical_history").insert({
+        clinic_id: clinicId, person_id: clinicId === CLINIC_A_ID ? PERSON_A_ID : PERSON_B_ID, condition: "other", details: "forged",
+      });
+    case "consents":
+      return client.from("consents").insert({
+        clinic_id: clinicId,
+        family_id: clinicId === CLINIC_A_ID ? FAMILY_A_ID : FAMILY_B_ID,
+        person_id: clinicId === CLINIC_A_ID ? PERSON_A_ID : PERSON_B_ID,
+        grantee_id: clinicId === CLINIC_A_ID ? PERSON_A_HUSBAND_ID : PERSON_B_ID,
+        scope: "reports",
+      });
+    case "pregnancies":
+      return client.from("pregnancies").insert({
+        clinic_id: clinicId, person_id: clinicId === CLINIC_A_ID ? PERSON_A_ID : PERSON_B_ID, lmp: "2026-10-01",
+      });
     case "platform_admins":
       return client.from("platform_admins").insert({ user_id: actorId });
     case "platform_audit_log":
@@ -104,6 +144,10 @@ const UPDATE_VALUES: Record<string, Record<string, unknown>> = {
   audit_log: { action: "tampered" },
   families: { family_name: "Hacked" },
   persons: { full_name: "Hacked" },
+  relationships: { relation: "other" },
+  medical_history: { details: "Hacked" },
+  consents: { granted: false },
+  pregnancies: { risk_notes: "Hacked" },
   platform_admins: { created_at: new Date(0).toISOString() },
   platform_audit_log: { action: "tampered" },
 };
@@ -164,7 +208,7 @@ describe.each(ATTACKS)("$attacker vs the other clinic", ({ attacker, own, target
 
   it.each(ALL_TABLES)("cannot INSERT into %s for the other clinic", async (table) => {
     const { error } = await insertInto(u[attacker].client, table, target, u[attacker].userId);
-    expect(error?.code).toBe(RLS_DENIED);
+    expectRefused(table, error);
   });
 
   it.each(ALL_TABLES)("cannot UPDATE %s rows of the other clinic", async (table) => {
@@ -241,7 +285,7 @@ describe("super admin", () => {
   it.each(CLINIC_TABLES)("cannot write clinic table %s", async (table) => {
     const { client, userId } = u.superAdmin;
     const before = await snapshot(CLINIC_A_ID);
-    expect((await insertInto(client, table, CLINIC_A_ID, userId)).error?.code).toBe(RLS_DENIED);
+    expectRefused(table, (await insertInto(client, table, CLINIC_A_ID, userId)).error);
     const upd = await updateRows(client, table, CLINIC_A_ID);
     expect(upd.error === null ? upd.data : []).toHaveLength(0);
     const del = await deleteRows(client, table, CLINIC_A_ID);
@@ -479,5 +523,104 @@ describe("server-only and Clinic Admin RPCs", () => {
     const { data: b } = await service.from("clinics").select("phone").eq("id", CLINIC_B_ID).single();
     expect(b!.phone).not.toBe("+924200000000");
     await u.adminA.client.rpc("update_my_clinic_contact", { p_phone: before!.phone ?? "", p_whatsapp: before!.whatsapp_number ?? "" });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 6. Weeks 3-4: family tree, clinical records and pregnancies
+// ---------------------------------------------------------------------------
+describe("family tree and clinical records", () => {
+  const cleanup: { table: string; id: string }[] = [];
+  afterAll(async () => {
+    for (const c of cleanup.reverse()) await service.from(c.table).delete().eq("id", c.id);
+  });
+
+  it.each(["adminA", "doctorA", "nurseA"] as const)("positive control: %s reads own-clinic medical history and pregnancies", async (who) => {
+    for (const table of ["medical_history", "pregnancies"]) {
+      const { data, error } = await u[who].client.from(table).select("clinic_id");
+      expect(error).toBeNull();
+      expect(data!.length, table).toBeGreaterThanOrEqual(1);
+      expect(data!.every((r) => r.clinic_id === CLINIC_A_ID)).toBe(true);
+    }
+  });
+
+  it("the receptionist manages family links and consent but never reads clinical records", async () => {
+    const c = u.receptionA.client;
+    expect((await c.from("relationships").select("id")).data!.length).toBeGreaterThanOrEqual(1);
+    expect((await c.from("consents").select("id")).data!.length).toBeGreaterThanOrEqual(1);
+    expect((await c.from("medical_history").select("id")).data ?? []).toHaveLength(0);
+    expect((await c.from("pregnancies").select("id")).data ?? []).toHaveLength(0);
+    expect((await c.from("medical_history").insert({ person_id: PERSON_A_ID, condition: "other", details: "x" })).error?.code).toBe(RLS_DENIED);
+    expectRefused("pregnancies", (await c.from("pregnancies").insert({ person_id: PERSON_A3_ID, lmp: "2026-11-01" })).error);
+    const upd = await c.from("pregnancies").update({ risk_level: "low" }).eq("id", PREGNANCY_A_ID).select();
+    expect(upd.error === null ? upd.data : []).toHaveLength(0);
+  });
+
+  it.each(["relationships", "medical_history", "consents", "pregnancies"])("the dispenser reads nothing from %s", async (table) => {
+    expect((await u.dispenserA.client.from(table).select("id")).data ?? []).toHaveLength(0);
+  });
+
+  it("a Clinic Admin without 2-step login (aal1) reads no clinical records", async () => {
+    expect((await u.adminAAal1.client.from("medical_history").select("id")).data ?? []).toHaveLength(0);
+    expect((await u.adminAAal1.client.from("pregnancies").select("id")).data ?? []).toHaveLength(0);
+  });
+
+  it("cannot link people from different families, even in the same clinic", async () => {
+    const r = await u.doctorA.client.from("relationships")
+      .insert({ family_id: FAMILY_A_ID, person_id: PERSON_A_ID, relative_id: PERSON_A3_ID, relation: "sister" });
+    expect(r.error?.code).toBe("23503");
+  });
+
+  it("cannot link a patient to another clinic's patient", async () => {
+    const r = await u.doctorA.client.from("relationships")
+      .insert({ family_id: FAMILY_A_ID, person_id: PERSON_A_ID, relative_id: PERSON_B_ID, relation: "sister" });
+    expect(r.error).not.toBeNull();
+    const c = await u.doctorA.client.from("consents")
+      .insert({ family_id: FAMILY_A_ID, person_id: PERSON_A_ID, grantee_id: PERSON_B_ID, scope: "reports" });
+    expect(c.error).not.toBeNull();
+  });
+
+  it("the same pair cannot be linked twice (in either direction)", async () => {
+    const r = await u.receptionA.client.from("relationships")
+      .insert({ family_id: FAMILY_A_ID, person_id: PERSON_A_HUSBAND_ID, relative_id: PERSON_A_ID, relation: "wife" });
+    expect(r.error?.code).toBe("23505");
+  });
+
+  it("consent recorded_by cannot be forged", async () => {
+    const { data, error } = await u.receptionA.client.from("consents")
+      .upsert({ family_id: FAMILY_A_ID, person_id: PERSON_A_ID, grantee_id: PERSON_A_HUSBAND_ID, scope: "reports", granted: true, recorded_by: u.doctorA.userId },
+        { onConflict: "person_id,grantee_id,scope" })
+      .select("id, recorded_by").single();
+    expect(error).toBeNull();
+    expect(data!.recorded_by).toBe(u.receptionA.userId);
+    await service.from("consents").delete().eq("id", data!.id);
+  });
+
+  it("pregnancy rules: female patients only, one active record, EDD = LMP + 280 days (read-only)", async () => {
+    const c = u.doctorA.client;
+    expect((await c.from("pregnancies").insert({ person_id: PERSON_A_HUSBAND_ID, lmp: "2026-10-01" })).error?.code).toBe("23514");
+    expect((await c.from("pregnancies").insert({ person_id: PERSON_A_ID, lmp: "2026-10-01" })).error?.code).toBe("23505");
+
+    const person = await c.from("persons").insert({ family_id: FAMILY_A_ID, full_name: "Isolation Test Mother", sex: "female" }).select("id").single();
+    expect(person.error).toBeNull();
+    cleanup.push({ table: "persons", id: person.data!.id });
+    const preg = await c.from("pregnancies").insert({ person_id: person.data!.id, lmp: "2026-09-01" }).select("id, clinic_id, edd_by_lmp").single();
+    expect(preg.error).toBeNull();
+    cleanup.push({ table: "pregnancies", id: preg.data!.id });
+    expect(preg.data).toMatchObject({ clinic_id: CLINIC_A_ID, edd_by_lmp: "2027-06-08" });
+
+    const forged = await c.from("pregnancies").update({ edd_by_lmp: "2030-01-01" }).eq("id", preg.data!.id).select();
+    expect(forged.error).not.toBeNull();
+    expect((await c.from("pregnancies").delete().eq("id", preg.data!.id).select()).data ?? []).toHaveLength(0);
+
+    const audit = await service.from("audit_log").select("action").eq("record_ref", `pregnancy:${preg.data!.id}`);
+    expect(audit.data?.map((a) => a.action)).toContain("pregnancy.insert");
+  });
+
+  it("another clinic's pregnancy and history are invisible by id", async () => {
+    const { data } = await u.doctorB.client.from("pregnancies").select("id").eq("id", PREGNANCY_A_ID);
+    expect(data ?? []).toHaveLength(0);
+    const h = await u.doctorB.client.from("medical_history").select("id").eq("person_id", PERSON_A_ID);
+    expect(h.data ?? []).toHaveLength(0);
   });
 });

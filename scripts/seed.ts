@@ -9,7 +9,10 @@
 import { writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { assertFakeDataTarget, env } from "./lib/env";
-import { SEED_CLINICS, SEED_FAMILIES, SEED_PERSONS, SEED_SECRETS_FILE, SEED_USERS } from "./lib/fixtures";
+import {
+  SEED_CLINICS, SEED_CONSENTS, SEED_FAMILIES, SEED_MEDICAL_HISTORY, SEED_PERSONS, SEED_PREGNANCIES,
+  SEED_RELATIONSHIPS, SEED_SECRETS_FILE, SEED_THALASSEMIA, SEED_USERS,
+} from "./lib/fixtures";
 import { totp } from "./lib/totp";
 
 const url = env("NEXT_PUBLIC_SUPABASE_URL");
@@ -116,6 +119,27 @@ async function main() {
   check(await admin.from("families").upsert(SEED_FAMILIES), "upsert families");
   check(await admin.from("persons").upsert(SEED_PERSONS), "upsert persons");
   console.log(`  ✓ ${SEED_FAMILIES.length} fake families, ${SEED_PERSONS.length} fake patients`);
+
+  // Week 3-4: family links, medical history, consent, pregnancies (all FAKE).
+  for (const [id, status] of Object.entries(SEED_THALASSEMIA)) {
+    check(await admin.from("persons").update({ thalassemia_status: status }).eq("id", id), "thalassemia");
+  }
+  check(await admin.from("relationships").upsert(SEED_RELATIONSHIPS), "upsert relationships");
+  check(await admin.from("medical_history").upsert(SEED_MEDICAL_HISTORY), "upsert medical_history");
+  check(await admin.from("consents").upsert(SEED_CONSENTS), "upsert consents");
+  const today = new Date();
+  check(
+    await admin.from("pregnancies").upsert(
+      SEED_PREGNANCIES.map(({ lmpDaysAgo, ...p }) => ({
+        ...p,
+        lmp: new Date(today.getTime() - lmpDaysAgo * 86_400_000).toISOString().slice(0, 10),
+        status: "active",
+        ended_on: null,
+      })),
+    ),
+    "upsert pregnancies",
+  );
+  console.log(`  ✓ family links, medical history, consent and ${SEED_PREGNANCIES.length} fake pregnancies`);
 
   writeFileSync(SEED_SECRETS_FILE, JSON.stringify(secrets, null, 2));
   console.log(`Done. TOTP secrets for seeded accounts saved to ${SEED_SECRETS_FILE} (gitignored).`);
