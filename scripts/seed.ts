@@ -129,7 +129,8 @@ async function main() {
   check(await admin.from("relationships").upsert(SEED_RELATIONSHIPS), "upsert relationships");
   check(await admin.from("medical_history").upsert(SEED_MEDICAL_HISTORY), "upsert medical_history");
   check(await admin.from("consents").upsert(SEED_CONSENTS), "upsert consents");
-  const today = new Date();
+  // Calendar dates are Pakistan dates (UTC is still "yesterday" before 5 AM PKT).
+  const today = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date())}T00:00:00Z`);
   check(
     await admin.from("pregnancies").upsert(
       SEED_PREGNANCIES.map(({ lmpDaysAgo, ...p }) => ({
@@ -144,6 +145,8 @@ async function main() {
   console.log(`  ✓ family links, medical history, consent and ${SEED_PREGNANCIES.length} fake pregnancies`);
 
   // Weeks 5-8 (all FAKE): visits, appointments, a delivered baby with EPI schedule and growth.
+  // Test clinics only (explicit clinic_id filter): start each seed with no reminders, so dates never go stale.
+  check(await admin.from("reminders").delete().in("clinic_id", [CLINIC_A_ID, CLINIC_B_ID]), "clear test reminders");
   const day = (offset: number) => new Date(today.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
   const lmpA = -(SEED_PREGNANCIES[0].lmpDaysAgo);
   const rx = [
