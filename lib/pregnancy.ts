@@ -55,7 +55,6 @@ export const STATUS_LABEL: Record<string, string> = {
   active: "Active", delivered: "Delivered", miscarriage: "Miscarriage", terminated: "Terminated", transferred: "Transferred",
 };
 export const CLOSE_OPTIONS = [
-  { value: "delivered", label: "Delivered (full delivery record comes in week 7)" },
   { value: "miscarriage", label: "Miscarriage" },
   { value: "terminated", label: "Terminated" },
   { value: "transferred", label: "Transferred to another facility" },

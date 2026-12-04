@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Baby, CheckCircle2, FileText, Plus } from "lucide-react";
+import { DELIVERY_MODE_LABEL } from "@/lib/child";
+import { LineChart, type Point } from "@/components/charts/line-chart";
+import { buttonVariants } from "@/components/ui/button";
+import { ReportUploader } from "@/components/visits/report-uploader";
+import { REPORT_KIND_LABEL, vitalFlags } from "@/lib/visits";
 import { Panel } from "@/components/app/panel";
 import { StatusChip } from "@/components/app/status-chip";
 import { GaBar } from "@/components/pregnancy/ga-bar";
@@ -25,7 +30,7 @@ export default function PregnancyPage(props: Props) {
 }
 
 async function Record({ params, searchParams }: Props) {
-  await requireClinicalAccess();
+  const ctx = await requireClinicalAccess();
   const { id } = await params;
   const { created } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -37,6 +42,16 @@ async function Record({ params, searchParams }: Props) {
     .maybeSingle();
   if (!p) notFound();
   const mother = Array.isArray(p.persons) ? p.persons[0] : p.persons;
+  const [{ data: visits }, { data: reports }, { data: deliveries }] = await Promise.all([
+    supabase.from("visits").select("id, visit_date, bp_systolic, bp_diastolic, weight_kg, hb, fetal_heart_rate, prescription")
+      .eq("pregnancy_id", id).order("visit_date").order("created_at"),
+    supabase.from("reports").select("id, title, kind, report_date, created_at").eq("pregnancy_id", id).order("created_at", { ascending: false }),
+    supabase.from("deliveries").select("id, delivered_on, delivered_at_time, mode, birth_weight_g, notes, baby_id, persons(full_name, sex)").eq("pregnancy_id", id),
+  ]);
+  const vlist = visits ?? [];
+  const short = (d: string) => new Date(d).toLocaleDateString("en-PK", { day: "numeric", month: "short", timeZone: "UTC" });
+  const bpData: Point[] = vlist.filter((v) => v.bp_systolic != null).map((v) => ({ x: v.visit_date, label: short(v.visit_date), sys: v.bp_systolic, dia: v.bp_diastolic }));
+  const wtData: Point[] = vlist.filter((v) => v.weight_kg != null).map((v) => ({ x: v.visit_date, label: short(v.visit_date), w: Number(v.weight_kg) }));
   const { edd, source } = workingEdd(p);
   const active = p.status === "active";
   const ga = edd && active ? gestationalAge(edd) : null;
@@ -113,6 +128,76 @@ async function Record({ params, searchParams }: Props) {
         {ga && <div className="[&_span]:text-cream/70"><GaBar ga={ga} /></div>}
       </section>
 
+      {(deliveries ?? []).length > 0 && (
+        <Panel title={<span className="flex items-center gap-2"><Baby className="size-5 text-terracotta" /> Delivery</span>}
+          description={`${formatDate(deliveries![0].delivered_on)} · ${DELIVERY_MODE_LABEL[deliveries![0].mode]}`}>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {deliveries!.map((d) => {
+              const baby = Array.isArray(d.persons) ? d.persons[0] : d.persons;
+              return (
+                <li key={d.id}>
+                  <Link href={`/dashboard/patients/${d.baby_id}`} className="flex items-center justify-between rounded-xl bg-cream px-4 py-3 ring-1 ring-border hover:bg-blush">
+                    <span className="font-medium text-plum">{baby?.full_name}</span>
+                    <span className="text-sm text-ink-soft">{baby?.sex === "male" ? "Boy" : baby?.sex === "female" ? "Girl" : ""}{d.birth_weight_g ? ` · ${(d.birth_weight_g / 1000).toFixed(2)} kg` : ""}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {deliveries![0].notes && <p className="mt-3 text-sm text-muted-foreground">{deliveries![0].notes}</p>}
+        </Panel>
+      )}
+
+      <Panel
+        title={`Visits (${vlist.length})`}
+        description="Each check-up with its vitals and prescription."
+        actions={active ? (
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/dashboard/pregnancies/${p.id}/delivery`} className={buttonVariants({ variant: "outline", className: "rounded-full px-4" })}>
+              <Baby className="size-4" /> Record delivery
+            </Link>
+            <Link href={`/dashboard/visits/new?person=${mother?.id}`} className={buttonVariants({ className: "rounded-full px-4" })}>
+              <Plus className="size-4" /> Add visit
+            </Link>
+          </div>
+        ) : null}
+      >
+        {vlist.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No visits yet. Add the first antenatal visit to start the BP and weight charts.</p>
+        ) : (
+          <div className="flex flex-col gap-6">
+            <div className="grid gap-6 lg:grid-cols-2">
+              <LineChart title="Blood pressure (mmHg)" series={[{ key: "sys", label: "Systolic", unit: "mmHg" }, { key: "dia", label: "Diastolic", unit: "mmHg" }]}
+                data={bpData} references={[{ value: 140, label: "140" }, { value: 90, label: "90" }]} />
+              <LineChart title="Weight (kg)" series={[{ key: "w", label: "Weight", unit: "kg" }]} data={wtData} />
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] text-sm">
+                <thead className="border-b border-border text-left text-xs text-ink-soft">
+                  <tr><th className="py-2 pr-3 font-medium">Date</th><th className="px-3 py-2 font-medium">BP</th><th className="px-3 py-2 font-medium">Weight</th><th className="px-3 py-2 font-medium">Hb</th><th className="px-3 py-2 font-medium">FHR</th><th className="px-3 py-2 font-medium">Rx</th><th className="py-2 pl-3 font-medium" /></tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {[...vlist].reverse().map((v) => {
+                    const fl = vitalFlags(v);
+                    return (
+                      <tr key={v.id} className="hover:bg-blush/40">
+                        <td className="py-2.5 pr-3"><Link href={`/dashboard/visits/${v.id}`} className="font-medium text-plum hover:underline">{formatDate(v.visit_date)}</Link></td>
+                        <td className="px-3 py-2.5 text-plum">{v.bp_systolic ? `${v.bp_systolic}/${v.bp_diastolic}` : "—"}</td>
+                        <td className="px-3 py-2.5 text-plum">{v.weight_kg ?? "—"}</td>
+                        <td className="px-3 py-2.5 text-plum">{v.hb ?? "—"}</td>
+                        <td className="px-3 py-2.5 text-plum">{v.fetal_heart_rate ?? "—"}</td>
+                        <td className="px-3 py-2.5 text-ink-soft">{Array.isArray(v.prescription) && v.prescription.length ? `${v.prescription.length} item${v.prescription.length === 1 ? "" : "s"}` : "—"}</td>
+                        <td className="py-2.5 pl-3 text-right">{fl.length > 0 && <StatusChip tone="warning">{fl[0]}</StatusChip>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </Panel>
+
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_340px]">
         <EditPregnancyForm pregnancy={p} />
         <div className="flex flex-col gap-6">
@@ -131,11 +216,24 @@ async function Record({ params, searchParams }: Props) {
               </ol>
             </Panel>
           )}
-          <Panel title="Visits">
-            <p className="text-sm text-muted-foreground">BP, weight, Hb and fetal heart rate per visit, with trend charts and prescriptions, arrive in week 5.</p>
+          <Panel title="Reports" description="Lab and ultrasound reports for this pregnancy.">
+            {(reports ?? []).length > 0 && (
+              <ul className="mb-4 flex flex-col gap-1">
+                {(reports ?? []).map((r) => (
+                  <li key={r.id}>
+                    <a href={`/dashboard/reports/${r.id}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-blush/60">
+                      <FileText className="size-4 text-terracotta" />
+                      <span className="flex-1 font-medium text-plum">{r.title}</span>
+                      <span className="text-xs text-ink-soft">{r.report_date ? formatDate(r.report_date) : REPORT_KIND_LABEL[r.kind]}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ReportUploader clinicId={ctx.clinic.id} personId={mother!.id} pregnancyId={p.id} />
           </Panel>
           {active && (
-            <Panel title="Close this record" description="When the pregnancy ends or the patient moves elsewhere.">
+            <Panel title="Close without delivery" description="Miscarriage, termination, or transfer to another facility. For a birth, use Record delivery.">
               <ClosePregnancyForm id={p.id} />
             </Panel>
           )}
