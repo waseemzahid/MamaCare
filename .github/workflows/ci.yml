@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
 
       - name: Start local Supabase (applies migrations)
-        run: npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api,mailpit,postgres-meta
+        run: npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,mailpit,postgres-meta
 
       - name: Export Supabase env
         run: npx supabase status -o json | node scripts/ci-supabase-env.mjs
