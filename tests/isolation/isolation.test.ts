@@ -854,5 +854,14 @@ describe("visits, files, queue, delivery and reminders", () => {
     expect(upd.data).toMatchObject({ status: "sent", message: mine![0].message, recipient_phone: "+923000000001", sent_by: u.receptionA.userId });
     await u.receptionA.client.from("reminders").update({ status: "pending" }).eq("id", mine![0].id);
     expect((await u.receptionA.client.from("reminders").delete().eq("id", mine![0].id).select()).data ?? []).toHaveLength(0);
+
+    // Rescheduling removes the pending reminder for the old date; moving it back brings it back.
+    const orig = (await u.receptionA.client.from("appointments").select("scheduled_on").eq("id", APPOINTMENT_A_ID).single()).data!.scheduled_on as string;
+    const later = new Date(Date.parse(orig) + 5 * 86_400_000).toISOString().slice(0, 10);
+    expect((await u.receptionA.client.from("appointments").update({ scheduled_on: later }).eq("id", APPOINTMENT_A_ID)).error).toBeNull();
+    expect((await u.receptionA.client.rpc("generate_my_reminders")).error).toBeNull();
+    expect((await u.receptionA.client.from("reminders").select("id").eq("source_id", APPOINTMENT_A_ID)).data ?? []).toHaveLength(0);
+    expect((await u.receptionA.client.from("appointments").update({ scheduled_on: orig }).eq("id", APPOINTMENT_A_ID)).error).toBeNull();
+    expect((await u.receptionA.client.rpc("generate_my_reminders")).data).toBe(1);
   });
 });
