@@ -3,6 +3,8 @@ import { PageHeader } from "@/components/app/page-header";
 import { Panel } from "@/components/app/panel";
 import { StatusChip, SUBSCRIPTION_STATUS_TONE } from "@/components/app/status-chip";
 import { ClinicContactForm } from "@/components/staff/clinic-contact-form";
+import { AddTemplateForm, TemplateToggle } from "@/components/child/child-forms";
+import { offsetLabel } from "@/lib/child";
 import { requireClinicAdmin } from "@/lib/auth/guards";
 import { CLINIC_TYPE_LABEL, SUB_STATUS_LABEL, formatDate } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/server";
@@ -30,11 +32,13 @@ export default function SettingsPage() {
 async function Settings() {
   await requireClinicAdmin();
   const supabase = await createClient();
-  const [{ data: clinic }, { data: sub }] = await Promise.all([
+  const [{ data: clinic }, { data: sub }, { data: templates }] = await Promise.all([
     supabase.from("clinics").select("name, city, type, phone, whatsapp_number").maybeSingle(),
     supabase.from("subscriptions").select("plan, status, pilot_ends_at, renews_at").maybeSingle(),
+    supabase.from("vaccine_schedule_templates").select("id, vaccine_name, dose_label, offset_days, is_optional, is_active").order("offset_days").order("sort_order"),
   ]);
   return (
+    <div className="flex flex-col gap-6">
     <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
       <Panel title="Clinic contact">
         <div className="mb-5 grid gap-1 rounded-xl bg-cream p-4 ring-1 ring-border">
@@ -60,6 +64,30 @@ async function Settings() {
         </ul>
         <p className="mt-6 text-xs text-cream/60">Plan changes are handled by MamaCare PK.</p>
       </section>
+    </div>
+      <Panel title="Vaccine schedule" description="Used to schedule each baby's vaccines when a delivery is saved.">
+        <p className="mb-4 rounded-xl bg-amber-soft px-4 py-3 text-sm text-amber-ink">
+          This is the default Pakistan EPI schedule. Confirm it with a child specialist or against the current EPI card before using it with real patients.
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-sm">
+            <thead className="border-b border-border text-left text-xs text-ink-soft">
+              <tr><th className="py-2 font-medium">Age</th><th className="py-2 font-medium">Vaccine</th><th className="py-2 font-medium">Type</th><th className="py-2 font-medium" /></tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {(templates ?? []).map((t) => (
+                <tr key={t.id} className={t.is_active ? "" : "opacity-50"}>
+                  <td className="py-2 text-ink-soft">{offsetLabel(t.offset_days)}</td>
+                  <td className="py-2 font-medium text-plum">{t.vaccine_name}{t.dose_label ? ` ${t.dose_label}` : ""}</td>
+                  <td className="py-2">{t.is_optional ? <StatusChip tone="plum">Optional</StatusChip> : <StatusChip tone="success">EPI</StatusChip>}</td>
+                  <td className="py-2 text-right"><TemplateToggle id={t.id} active={t.is_active} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-5"><AddTemplateForm /></div>
+      </Panel>
     </div>
   );
 }
