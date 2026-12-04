@@ -34,8 +34,16 @@ export async function bookAppointment(_prev: ActionState, fd: FormData): Promise
   let personId = UUID.test(personIdField) ? personIdField : "";
   if (!personId) {
     const m = patient.match(/P-?0*(\d{1,7})/i);
-    if (!m) errors.patient = "Choose a patient from the list (e.g. P-0012).";
-    else {
+    if (!m) {
+      // A typed full name is accepted when exactly one patient in the clinic has it (RLS: own clinic only).
+      const name = patient.trim();
+      const { data } = name.length >= 2
+        ? await supabase.from("persons").select("id").ilike("full_name", name.replace(/[\\%_]/g, "\\$&")).limit(2)
+        : { data: [] };
+      if (data?.length === 1) personId = data[0].id;
+      else if (data && data.length > 1) errors.patient = "More than one patient has this name. Choose from the list (e.g. P-0012).";
+      else errors.patient = "Choose a patient from the list (e.g. P-0012).";
+    } else {
       const { data } = await supabase.from("persons").select("id").eq("patient_no", Number(m[1])).maybeSingle();
       if (!data) errors.patient = "No patient with that number in your clinic.";
       else personId = data.id;

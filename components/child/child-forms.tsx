@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
+import { submitKeepingValues } from "@/lib/forms";
 import { Plus, X } from "lucide-react";
 import { Field, SelectField } from "@/components/app/field";
 import { Panel } from "@/components/app/panel";
@@ -25,8 +26,8 @@ export function DeliveryForm({ pregnancyId, motherName }: { pregnancyId: string;
   const e = state?.fieldErrors ?? {};
   const today = pkToday();
   return (
-    <form action={action} className="flex flex-col gap-6"
-      onSubmit={(ev) => { if (!window.confirm("Save the delivery? The baby's profile and vaccine schedule are created, and the pregnancy is closed.")) ev.preventDefault(); }}>
+    <form className="flex flex-col gap-6"
+      onSubmit={submitKeepingValues(action, "Save the delivery? The baby's profile and vaccine schedule are created, and the pregnancy is closed.")}>
       <input type="hidden" name="pregnancy_id" value={pregnancyId} />
       {state?.error && <Alert variant="destructive"><AlertDescription>{state.error}</AlertDescription></Alert>}
       <Panel title="Delivery">

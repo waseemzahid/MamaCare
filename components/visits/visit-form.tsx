@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { submitKeepingValues } from "@/lib/forms";
 import { Plus, X } from "lucide-react";
 import { Field, SelectField } from "@/components/app/field";
 import { Panel } from "@/components/app/panel";
@@ -41,7 +42,7 @@ export function VisitForm({
   const today = pkToday();
 
   return (
-    <form action={action} className="flex flex-col gap-6">
+    <form onSubmit={submitKeepingValues(action)} className="flex flex-col gap-6">
       {visit?.id && <input type="hidden" name="visit_id" value={visit.id} />}
       <input type="hidden" name="person_id" value={personId} />
       {pregnancyId && <input type="hidden" name="pregnancy_id" value={pregnancyId} />}
