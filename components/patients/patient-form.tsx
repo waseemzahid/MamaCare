@@ -6,15 +6,16 @@ import { Panel } from "@/components/app/panel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { registerPatient, updatePatient } from "@/app/(staff)/dashboard/patients/actions";
+import { THALASSEMIA_OPTIONS } from "@/lib/family";
 import { BLOOD_GROUP_OPTIONS, LANGUAGE_OPTIONS, SEX_OPTIONS } from "@/lib/patients";
 import { cn } from "cn";
 
 export type PersonDefaults = {
   id?: string; full_name?: string; sex?: string; date_of_birth?: string | null; dob_is_estimated?: boolean;
-  phone?: string; cnic?: string; blood_group?: string; preferred_language?: string;
+  phone?: string; cnic?: string; blood_group?: string; preferred_language?: string; thalassemia_status?: string;
 };
 
-function PersonFields({ d, e }: { d: PersonDefaults; e: Record<string, string> }) {
+export function PersonFields({ d, e }: { d: PersonDefaults; e: Record<string, string> }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label="Full name" name="full_name" required defaultValue={d.full_name} placeholder="Ayesha Bibi" error={e.full_name} className="sm:col-span-2" />
@@ -26,6 +27,7 @@ function PersonFields({ d, e }: { d: PersonDefaults; e: Record<string, string> }
       <Field label="Mobile number" name="phone" inputMode="tel" defaultValue={d.phone} placeholder="0300 1234567" error={e.phone} hint="Used for WhatsApp reminders." />
       <Field label="CNIC (optional)" name="cnic" inputMode="numeric" defaultValue={d.cnic} placeholder="35202-1234567-1" error={e.cnic} />
       <SelectField label="Preferred language" name="preferred_language" options={LANGUAGE_OPTIONS} defaultValue={d.preferred_language ?? "ur"} />
+      <SelectField label="Thalassemia" name="thalassemia_status" options={THALASSEMIA_OPTIONS} defaultValue={d.thalassemia_status ?? "unknown"} error={e.thalassemia_status} className="sm:col-span-2" hint="Carrier status of both spouses is checked for thalassemia risk." />
     </div>
   );
 }
@@ -40,7 +42,7 @@ export function RegisterPatientForm({ families }: { families: { id: string; fami
       <Panel title="Patient" description="Only the name is required. Fill in the rest when you have it.">
         <PersonFields d={{}} e={e} />
       </Panel>
-      <Panel title="Family" description="Every patient belongs to a family. Husband, children and in-laws are added in week 3.">
+      <Panel title="Family" description="Every patient belongs to a family. Husband, children and in-laws are added from the patient profile.">
         <input type="hidden" name="family_mode" value={mode} />
         <div className="mb-5 inline-flex rounded-full bg-muted p-1">
           {(["new", "existing"] as const).map((m) => (
