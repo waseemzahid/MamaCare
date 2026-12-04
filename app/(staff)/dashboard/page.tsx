@@ -1,11 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, ShieldCheck, ShieldAlert, Users } from "lucide-react";
+import { ArrowRight, Baby, ShieldCheck, ShieldAlert, Users } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { Panel } from "@/components/app/panel";
 import { StatCard } from "@/components/app/stat-card";
 import { StatusChip } from "@/components/app/status-chip";
 import { requireStaff } from "@/lib/auth/dal";
+import { isClinical } from "@/lib/auth/guards";
+import { formatDate } from "@/lib/labels";
+import { RISK_TONE, formatGa, gestationalAge, workingEdd } from "@/lib/pregnancy";
 import { ROLE_LABELS, type StaffRole } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,22 +17,22 @@ export const metadata = { title: "Today" };
 const ROLE_FOCUS: Record<StaffRole, { title: string; text: string; week: number }[]> = {
   clinic_admin: [
     { title: "Team and permissions", text: "Invite doctors, receptionists, nurses and dispensers.", week: 2 },
-    { title: "Patients and families", text: "Register mothers and link the whole family.", week: 3 },
-    { title: "Reports and billing", text: "Daily income, missed check-ups and high-risk lists.", week: 11 },
+    { title: "Family tree", text: "Link husband, children and in-laws, with consent.", week: 3 },
+    { title: "Pregnancy dashboard", text: "EDD from LMP, gestational week and who is due soon.", week: 4 },
   ],
   doctor: [
     { title: "Pregnancy dashboard", text: "EDD from LMP, gestational week and risk flags.", week: 4 },
     { title: "Visits and prescriptions", text: "Vitals, BP charts and prescriptions as PDF.", week: 5 },
-    { title: "High-risk list", text: "Every morning, the patients to review first.", week: 11 },
+    { title: "Family and medical history", text: "Conditions, allergies, thalassemia and family links.", week: 3 },
   ],
   receptionist: [
-    { title: "Patient registration", text: "Register new mothers and find old records fast.", week: 2 },
+    { title: "Families and consent", text: "Add relatives and record who may receive updates.", week: 3 },
     { title: "Queue and tokens", text: "Today's appointments with token numbers.", week: 6 },
     { title: "Reminders", text: "One-tap “Send on WhatsApp” reminders.", week: 8 },
   ],
   nurse: [
     { title: "Vitals", text: "Record BP, weight and Hb for each visit.", week: 5 },
-    { title: "Vaccinations due", text: "EPI schedule for every child.", week: 7 },
+    { title: "Pregnancy dashboard", text: "Gestational week and due dates at a glance.", week: 4 },
     { title: "Growth records", text: "Weight, height and head circumference.", week: 7 },
   ],
   dispenser: [
@@ -52,6 +55,15 @@ async function Today() {
   const supabase = await createClient();
   const { count: teamCount } = await supabase.from("staff").select("id", { count: "exact", head: true });
   const canSeePatients = ctx.staff.role !== "dispenser";
+  const clinical = isClinical(ctx);
+  const { data: pregs } = clinical
+    ? await supabase.from("pregnancies").select("id, edd_by_lmp, ultrasound_edd, risk_level, persons(full_name)").eq("status", "active").limit(1000)
+    : { data: null };
+  const dueSoon = (pregs ?? [])
+    .map((p) => { const { edd } = workingEdd(p); const person = Array.isArray(p.persons) ? p.persons[0] : p.persons; return { ...p, edd, person, ga: edd ? gestationalAge(edd) : null }; })
+    .filter((p) => p.ga && p.ga.daysToEdd <= 30)
+    .sort((a, b) => (a.edd ?? "").localeCompare(b.edd ?? ""))
+    .slice(0, 6);
   const { count: patientCount } = canSeePatients
     ? await supabase.from("persons").select("id", { count: "exact", head: true })
     : { count: null };
@@ -82,7 +94,9 @@ async function Today() {
             tone="teal"
           />
         ) : (
-          <StatCard label="Today’s queue" value="–" hint="Appointments arrive in week 6" tone="paper" />
+          clinical
+            ? <StatCard label="Active pregnancies" value={pregs?.length ?? 0} hint={`${dueSoon.length} due in the next 30 days`} tone="teal" icon={<Baby className="size-4" />} />
+            : <StatCard label="Today’s queue" value="–" hint="Appointments arrive in week 6" tone="paper" />
         )}
         <StatCard
           label="2-step login"
@@ -104,12 +118,40 @@ async function Today() {
         </div>
       )}
 
-      <Panel title="Coming to your workspace" description="MamaCare is being built in stages. Here is what lands next for your role.">
+      {clinical && (
+        <Panel
+          title="Due in the next 30 days"
+          description="Plan delivery, packages and blood donors early."
+          actions={<Link href="/dashboard/pregnancies?view=due" className="inline-flex items-center gap-1 text-sm font-medium text-teal hover:underline">All <ArrowRight className="size-4" /></Link>}
+          bodyClassName={dueSoon.length ? "p-0" : undefined}
+        >
+          {dueSoon.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nobody is due in the next 30 days.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {dueSoon.map((p) => (
+                <li key={p.id}>
+                  <Link href={`/dashboard/pregnancies/${p.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-blush/50">
+                    <span className="font-medium text-plum">{p.person?.full_name}</span>
+                    <span className="flex items-center gap-3 text-sm">
+                      <span className="text-ink-soft">{p.ga ? formatGa(p.ga) : ""}</span>
+                      <span className="font-medium text-plum">{formatDate(p.edd)}</span>
+                      <StatusChip tone={RISK_TONE[p.risk_level as keyof typeof RISK_TONE]}>{p.risk_level}</StatusChip>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
+
+      <Panel title="Coming to your workspace" description="MamaCare is being built in stages. Here is what is live and what lands next for your role.">
         <div className="grid gap-4 md:grid-cols-3">
           {ROLE_FOCUS[ctx.staff.role].map((item) => (
             <div key={item.title} className="flex flex-col gap-2 rounded-xl bg-cream p-4 ring-1 ring-border">
-              <StatusChip tone={item.week <= 2 ? "success" : "neutral"}>
-                {item.week <= 2 ? "This week" : `Week ${item.week}`}
+              <StatusChip tone={item.week <= 4 ? "success" : "neutral"}>
+                {item.week <= 4 ? "Live now" : `Week ${item.week}`}
               </StatusChip>
               <p className="font-display text-lg font-semibold text-plum">{item.title}</p>
               <p className="text-sm text-muted-foreground">{item.text}</p>
