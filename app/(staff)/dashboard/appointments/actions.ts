@@ -7,6 +7,7 @@ import { NEXT_STATUS, PURPOSE_OPTIONS } from "@/lib/appointments";
 import { daysBetween, pkToday } from "@/lib/pregnancy";
 import { createClient } from "@/lib/supabase/server";
 import { text } from "@/lib/validation/pk";
+import { resolvePatient } from "@/lib/patient-lookup";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -31,24 +32,9 @@ export async function bookAppointment(_prev: ActionState, fd: FormData): Promise
   if (notes.length > 1000) errors.notes = "Keep it under 1000 characters.";
 
   const supabase = await createClient(); // RLS: own clinic only
-  let personId = UUID.test(personIdField) ? personIdField : "";
-  if (!personId) {
-    const m = patient.match(/P-?0*(\d{1,7})/i);
-    if (!m) {
-      // A typed full name is accepted when exactly one patient in the clinic has it (RLS: own clinic only).
-      const name = patient.trim();
-      const { data } = name.length >= 2
-        ? await supabase.from("persons").select("id").ilike("full_name", name.replace(/[\\%_]/g, "\\$&")).limit(2)
-        : { data: [] };
-      if (data?.length === 1) personId = data[0].id;
-      else if (data && data.length > 1) errors.patient = "More than one patient has this name. Choose from the list (e.g. P-0012).";
-      else errors.patient = "Choose a patient from the list (e.g. P-0012).";
-    } else {
-      const { data } = await supabase.from("persons").select("id").eq("patient_no", Number(m[1])).maybeSingle();
-      if (!data) errors.patient = "No patient with that number in your clinic.";
-      else personId = data.id;
-    }
-  }
+  const found = await resolvePatient(supabase, personIdField, patient);
+  const personId = "personId" in found ? found.personId : "";
+  if ("error" in found) errors.patient = found.error;
   if (Object.keys(errors).length) return { fieldErrors: errors, error: "Please check the highlighted fields." };
 
   const { data, error } = await supabase

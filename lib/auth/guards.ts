@@ -1,6 +1,8 @@
 import "server-only";
 
+import { cache } from "react";
 import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
 import { requireStaff, type StaffContext } from "./dal";
 import type { StaffRole } from "./roles";
 
@@ -33,3 +35,34 @@ export async function requireClinicalAccess(): Promise<StaffContext> {
   if (ctx.staff.role === "clinic_admin" && ctx.aal !== "aal2") redirect("/mfa");
   return ctx;
 }
+
+/** Billing (Week 9): receptionist and Clinic Admin (aal2). The plan is checked separately (clinicHasPro). */
+export const BILLING_ROLES: StaffRole[] = ["clinic_admin", "receptionist"];
+
+export async function requireBilling(): Promise<StaffContext> {
+  const ctx = await requireStaff();
+  if (!BILLING_ROLES.includes(ctx.staff.role)) redirect("/dashboard");
+  if (ctx.staff.role === "clinic_admin" && ctx.aal !== "aal2") redirect("/mfa");
+  return ctx;
+}
+
+/** Dispensary (Week 10): dispenser and Clinic Admin (aal2). */
+export const DISPENSARY_ROLES: StaffRole[] = ["clinic_admin", "dispenser"];
+
+export async function requireDispensary(): Promise<StaffContext> {
+  const ctx = await requireStaff();
+  if (!DISPENSARY_ROLES.includes(ctx.staff.role)) redirect("/dashboard");
+  if (ctx.staff.role === "clinic_admin" && ctx.aal !== "aal2") redirect("/mfa");
+  return ctx;
+}
+
+export function isAdmin(ctx: StaffContext): boolean {
+  return ctx.staff.role === "clinic_admin" && ctx.aal === "aal2";
+}
+
+/** Whether the caller's clinic is on a plan with billing, dispensary and reports (Pro/Premium). */
+export const clinicHasPro = cache(async (): Promise<boolean> => {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("my_clinic_features");
+  return Boolean((data as { pro?: boolean } | null)?.pro);
+});

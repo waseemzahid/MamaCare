@@ -33,3 +33,15 @@ export function dbErrorMessage(error: { code?: string; message?: string } | null
   }
   return "Something went wrong. Please try again.";
 }
+
+/**
+ * Like dbErrorMessage, but shows the plain-language rule raised by our own
+ * database triggers (e.g. "payment is more than the balance due").
+ */
+export function ruleErrorMessage(error: { code?: string; message?: string } | null | undefined): string {
+  const msg = error?.message ?? "";
+  if (error && ["23514", "42501", "23503"].includes(error.code ?? "") && msg && !/violates|constraint|not allowed/i.test(msg)) {
+    return msg.charAt(0).toUpperCase() + msg.slice(1) + (msg.endsWith(".") ? "" : ".");
+  }
+  return dbErrorMessage(error);
+}
