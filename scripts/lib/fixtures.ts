@@ -100,3 +100,24 @@ export const APPOINTMENT_A_ID = "3a000000-0000-4000-8000-0000000000a1";
 export const APPOINTMENT_A3_ID = "3a000000-0000-4000-8000-0000000000a3";
 export const APPOINTMENT_B_ID = "3b000000-0000-4000-8000-0000000000b1";
 export const BABY_AGE_DAYS = 50;
+
+// Weeks 9-10 FAKE billing and dispensary data.
+export const INVOICE_A_ID = "c1a00000-0000-4000-8000-0000000000a1";   // delivery package with instalments
+export const INVOICE_A3_ID = "c1a00000-0000-4000-8000-0000000000a3";  // consultation, paid today
+export const INVOICE_B_ID = "c1b00000-0000-4000-8000-0000000000b1";
+export const SAVINGS_A_ID = "c2a00000-0000-4000-8000-0000000000a1";
+export const PACKAGE_A_IDS = [
+  "c3a00000-0000-4000-8000-0000000000a1",
+  "c3a00000-0000-4000-8000-0000000000a2",
+  "c3a00000-0000-4000-8000-0000000000a3",
+  "c3a00000-0000-4000-8000-0000000000a4",
+];
+export const PACKAGE_B_ID = "c3b00000-0000-4000-8000-0000000000b1";
+export const COMMISSION_A_ID = "c4a00000-0000-4000-8000-0000000000a1";
+export const PRODUCT_A_IDS = [
+  "d1a00000-0000-4000-8000-0000000000a1", // Folic acid: plenty
+  "d1a00000-0000-4000-8000-0000000000a2", // Ferrous sulphate: low stock
+  "d1a00000-0000-4000-8000-0000000000a3", // Calcium: near expiry + an expired batch
+  "d1a00000-0000-4000-8000-0000000000a4", // Paracetamol syrup
+];
+export const PRODUCT_B_ID = "d1b00000-0000-4000-8000-0000000000b1";

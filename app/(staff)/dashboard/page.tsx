@@ -1,12 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, Baby, BellRing, CalendarDays, ShieldCheck, ShieldAlert, Syringe, Users } from "lucide-react";
+import { ArrowRight, Baby, BellRing, CalendarDays, PackageX, Pill, Receipt, ShieldCheck, ShieldAlert, Syringe, Users, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { Panel } from "@/components/app/panel";
 import { StatCard } from "@/components/app/stat-card";
 import { StatusChip } from "@/components/app/status-chip";
 import { requireStaff } from "@/lib/auth/dal";
-import { isClinical } from "@/lib/auth/guards";
+import { BILLING_ROLES, clinicHasPro, DISPENSARY_ROLES, isClinical } from "@/lib/auth/guards";
+import { asInstalments, formatRs, instalmentRows } from "@/lib/billing";
+import { loadStockAlerts } from "@/lib/stock-alerts";
 import { formatDate } from "@/lib/labels";
 import { RISK_TONE, addDays, formatGa, gestationalAge, pkToday, workingEdd } from "@/lib/pregnancy";
 import { ROLE_LABELS, type StaffRole } from "@/lib/auth/roles";
@@ -17,8 +19,9 @@ export const metadata = { title: "Today" };
 const ROLE_FOCUS: Record<StaffRole, { title: string; text: string; week: number }[]> = {
   clinic_admin: [
     { title: "Visits and prescriptions", text: "Vitals, BP charts, reports and printable prescriptions.", week: 5 },
-    { title: "Delivery and vaccines", text: "Baby profile and EPI schedule created automatically.", week: 7 },
     { title: "Billing and packages", text: "Delivery packages, advances, invoices and savings plans.", week: 9 },
+    { title: "Dispensary", text: "Medicine sales, batches, expiry and low-stock alerts.", week: 10 },
+    { title: "Reports dashboard", text: "Daily and monthly income, deliveries, missed visits.", week: 11 },
   ],
   doctor: [
     { title: "Visits and prescriptions", text: "Vitals, BP and weight charts, prescription PDF.", week: 5 },
@@ -26,9 +29,9 @@ const ROLE_FOCUS: Record<StaffRole, { title: string; text: string; week: number 
     { title: "High-risk list", text: "Every morning, the patients to review first.", week: 11 },
   ],
   receptionist: [
-    { title: "Queue and tokens", text: "Check patients in; tokens follow arrival order.", week: 6 },
-    { title: "Reminders", text: "One-tap “Send on WhatsApp” from the clinic phone.", week: 8 },
-    { title: "Billing", text: "Advances, invoices and instalments.", week: 9 },
+    { title: "Reminders", text: "One-tap “Send on WhatsApp” from the clinic phone, including instalments.", week: 8 },
+    { title: "Billing", text: "Advances, invoices, instalments and savings plans with receipts.", week: 9 },
+    { title: "Urdu screens", text: "The whole app in Urdu as well as English.", week: 11 },
   ],
   nurse: [
     { title: "Vitals", text: "Record BP, weight, Hb and fetal heart rate.", week: 5 },
@@ -76,6 +79,27 @@ async function Today() {
   const { count: patientCount } = canSeePatients
     ? await supabase.from("persons").select("id", { count: "exact", head: true })
     : { count: null };
+  const isBilling = BILLING_ROLES.includes(ctx.staff.role) && (ctx.staff.role !== "clinic_admin" || ctx.aal === "aal2");
+  const isDispensary = DISPENSARY_ROLES.includes(ctx.staff.role) && (ctx.staff.role !== "clinic_admin" || ctx.aal === "aal2");
+  const pro = isBilling || isDispensary ? await clinicHasPro() : false;
+  const [billing, stock, salesToday] = await Promise.all([
+    pro && isBilling
+      ? Promise.all([
+          supabase.from("payments").select("amount").eq("paid_on", todayIso).eq("voided", false).neq("method", "savings"),
+          supabase.from("invoices").select("total, paid, instalments").eq("status", "open").limit(1000),
+        ]).then(([pays, inv]) => ({
+          collected: (pays.data ?? []).reduce((s, p) => s + p.amount, 0),
+          due: (inv.data ?? []).reduce((n, i) => n + instalmentRows(asInstalments(i.instalments), i.paid, todayIso)
+            .filter((r) => r.state === "overdue" || (r.state !== "paid" && r.due_on <= addDays(todayIso, 7))).length, 0),
+          balance: (inv.data ?? []).reduce((s, i) => s + i.total - i.paid, 0),
+        }))
+      : null,
+    pro && isDispensary ? loadStockAlerts() : null,
+    pro && isDispensary
+      ? supabase.from("sales").select("total").eq("status", "completed").gte("sold_at", new Date(`${todayIso}T00:00:00+05:00`).toISOString())
+          .then((r) => (r.data ?? []).reduce((s, x) => s + Number(x.total), 0))
+      : null,
+  ]);
   const { data: sub } =
     ctx.staff.role === "clinic_admin"
       ? await supabase.from("subscriptions").select("plan, status, pilot_ends_at").maybeSingle()
@@ -94,7 +118,7 @@ async function Today() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Team members" value={teamCount ?? "–"} hint="Active in your clinic" icon={<Users className="size-4" />} />
-        <StatCard label="Patients registered" value={patientCount ?? "–"} hint={canSeePatients ? "In your clinic register" : "Name lookup arrives in week 10"} tone="paper" />
+        <StatCard label="Patients registered" value={patientCount ?? "–"} hint={canSeePatients ? "In your clinic register" : "Patient records are for clinical and front-desk staff"} tone="paper" />
         {sub ? (
           <StatCard
             label="Your plan"
@@ -143,6 +167,27 @@ async function Today() {
         </div>
       )}
 
+      {(billing || stock) && (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ...(billing ? [
+              { href: "/dashboard/billing?tab=payments", icon: Wallet, label: "Collected today", value: formatRs(billing.collected) },
+              { href: "/dashboard/billing", icon: Receipt, label: "Instalments to collect", value: `${billing.due} due · ${formatRs(billing.balance)} owed` },
+            ] : []),
+            ...(stock ? [
+              { href: "/dashboard/dispensary", icon: Pill, label: "Dispensary sales today", value: formatRs(salesToday ?? 0) },
+              { href: "/dashboard/dispensary", icon: PackageX, label: "Stock alerts", value: `${stock.low.length} low · ${stock.near.length} near expiry · ${stock.expired.length} expired` },
+            ] : []),
+          ].map((q) => (
+            <Link key={q.label} href={q.href} className="flex items-center gap-3 rounded-2xl bg-paper px-4 py-3 ring-1 ring-border transition hover:-translate-y-0.5 hover:shadow-md">
+              <span className="flex size-10 items-center justify-center rounded-full bg-teal-soft text-teal"><q.icon className="size-4" /></span>
+              <span><span className="block text-sm font-semibold text-plum">{q.label}</span><span className="block text-xs text-ink-soft">{q.value}</span></span>
+              <ArrowRight className="ml-auto size-4 text-ink-soft" />
+            </Link>
+          ))}
+        </div>
+      )}
+
       {clinical && (
         <Panel
           title="Due in the next 30 days"
@@ -175,8 +220,8 @@ async function Today() {
         <div className="grid gap-4 md:grid-cols-3">
           {ROLE_FOCUS[ctx.staff.role].map((item) => (
             <div key={item.title} className="flex flex-col gap-2 rounded-xl bg-cream p-4 ring-1 ring-border">
-              <StatusChip tone={item.week <= 8 ? "success" : "neutral"}>
-                {item.week <= 8 ? "Live now" : `Week ${item.week}`}
+              <StatusChip tone={item.week <= 10 ? "success" : "neutral"}>
+                {item.week <= 10 ? "Live now" : `Week ${item.week}`}
               </StatusChip>
               <p className="font-display text-lg font-semibold text-plum">{item.title}</p>
               <p className="text-sm text-muted-foreground">{item.text}</p>

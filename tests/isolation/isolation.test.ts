@@ -11,13 +11,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   CLINIC_A_ID, CLINIC_B_ID, FAMILY_A_ID, FAMILY_B_ID, PERSON_A3_ID, PERSON_A_HUSBAND_ID, PERSON_A_ID, PERSON_B_ID,
-  PREGNANCY_A_ID, PREGNANCY_B_ID, APPOINTMENT_A_ID, BABY_A_ID,
+  PREGNANCY_A_ID, PREGNANCY_B_ID, APPOINTMENT_A_ID, BABY_A_ID, INVOICE_A_ID, INVOICE_B_ID, PRODUCT_A_IDS, PRODUCT_B_ID,
 } from "../../scripts/lib/fixtures";
 import { anonClient, RLS_DENIED, service, signIn, type SignedIn } from "../helpers/supabase";
 
 const CLINIC_TABLES = [
   "staff", "audit_log", "families", "persons", "relationships", "medical_history", "consents", "pregnancies",
   "visits", "reports", "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders",
+  "packages", "invoices", "savings_plans", "payments", "referral_commissions", "products", "stock_batches", "sales", "sale_items",
 ] as const; // carry clinic_id; no platform-admin policy
 const PLATFORM_TABLES = ["clinics", "subscriptions", "platform_admins", "platform_audit_log"] as const;
 const ALL_TABLES = [...CLINIC_TABLES, ...PLATFORM_TABLES];
@@ -52,7 +53,10 @@ afterAll(async () => {
 
 /** Everything that belongs to a clinic, read with the secret key, for before/after comparison. */
 async function snapshot(clinicId: string) {
-  const more = ["visits", "reports", "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders"];
+  const more = [
+    "visits", "reports", "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders",
+    "packages", "invoices", "savings_plans", "payments", "referral_commissions", "products", "stock_batches", "sales", "sale_items",
+  ];
   const extra = await Promise.all(more.map((t) => service.from(t).select("*").eq("clinic_id", clinicId).order("id")));
   const [clinic, sub, staff, audit, admins, families, persons, rels, history, consents, pregs] = await Promise.all([
     service.from("clinics").select("*").eq("id", clinicId).single(),
@@ -159,6 +163,32 @@ function insertInto(client: SupabaseClient, table: string, clinicId: string, act
         clinic_id: clinicId, person_id: personOf(clinicId), kind: "checkup", source_id: crypto.randomUUID(),
         event_on: "2027-01-02", remind_on: "2027-01-01", message: "Forged",
       });
+    case "packages":
+      return client.from("packages").insert({ clinic_id: clinicId, name: "Forged price", price: 1 });
+    case "invoices":
+      return client.from("invoices").insert({ clinic_id: clinicId, person_id: personOf(clinicId), items: [{ name: "Forged", qty: 1, unit_price: 1 }] });
+    case "savings_plans":
+      return client.from("savings_plans").insert({ clinic_id: clinicId, person_id: personOf(clinicId), target_amount: 5000, monthly_amount: 1000 });
+    case "payments":
+      return client.from("payments").insert({
+        clinic_id: clinicId, person_id: personOf(clinicId), invoice_id: clinicId === CLINIC_A_ID ? INVOICE_A_ID : INVOICE_B_ID, amount: 1,
+      });
+    case "referral_commissions":
+      return client.from("referral_commissions").insert({ clinic_id: clinicId, partner_name: "Forged lab", amount: 1 });
+    case "products":
+      return client.from("products").insert({ clinic_id: clinicId, name: "Forged medicine", sale_price: 1 });
+    case "stock_batches":
+      return client.from("stock_batches").insert({
+        clinic_id: clinicId, product_id: clinicId === CLINIC_A_ID ? PRODUCT_A_IDS[0] : PRODUCT_B_ID, batch_no: "FORGED",
+        expiry_on: "2030-01-01", qty_received: 5, qty_left: 5,
+      });
+    case "sales":
+      return client.from("sales").insert({ clinic_id: clinicId, sale_no: 99999, subtotal: 0, total: 0 });
+    case "sale_items":
+      return client.from("sale_items").insert({
+        clinic_id: clinicId, sale_id: crypto.randomUUID(), product_id: clinicId === CLINIC_A_ID ? PRODUCT_A_IDS[0] : PRODUCT_B_ID,
+        batch_id: crypto.randomUUID(), qty: 1, unit_price: 1,
+      });
     case "platform_admins":
       return client.from("platform_admins").insert({ user_id: actorId });
     case "platform_audit_log":
@@ -187,6 +217,15 @@ const UPDATE_VALUES: Record<string, Record<string, unknown>> = {
   vaccinations: { notes: "Hacked" },
   growth_records: { notes: "Hacked" },
   reminders: { status: "skipped" },
+  packages: { name: "Hacked" },
+  invoices: { notes: "Hacked" },
+  savings_plans: { notes: "Hacked" },
+  payments: { voided: true, voided_reason: "Hacked" },
+  referral_commissions: { notes: "Hacked" },
+  products: { name: "Hacked" },
+  stock_batches: { qty_left: 0, adjust_reason: "Hacked" },
+  sales: { customer_name: "Hacked" },
+  sale_items: { qty: 99 },
   platform_admins: { created_at: new Date(0).toISOString() },
   platform_audit_log: { action: "tampered" },
 };
@@ -862,6 +901,194 @@ describe("visits, files, queue, delivery and reminders", () => {
     expect((await u.receptionA.client.rpc("generate_my_reminders")).error).toBeNull();
     expect((await u.receptionA.client.from("reminders").select("id").eq("source_id", APPOINTMENT_A_ID)).data ?? []).toHaveLength(0);
     expect((await u.receptionA.client.from("appointments").update({ scheduled_on: orig }).eq("id", APPOINTMENT_A_ID)).error).toBeNull();
+    expect((await u.receptionA.client.rpc("generate_my_reminders")).data).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Weeks 9-10: billing and dispensary
+// ---------------------------------------------------------------------------
+describe("billing and dispensary", () => {
+  const anItem = [{ name: "Test service", qty: 2, unit_price: 500 }];
+  const newInvoice = async (extra: Record<string, unknown> = {}) =>
+    u.receptionA.client.from("invoices").insert({ person_id: PERSON_A3_ID, items: anItem, ...extra }).select("*").single();
+
+  it("only the front desk reads billing; only the dispensary reads stock; commissions are Clinic Admin only", async () => {
+    expect((await u.receptionA.client.from("invoices").select("id")).data!.length).toBeGreaterThanOrEqual(2);
+    expect((await u.adminA.client.from("invoices").select("id")).data!.length).toBeGreaterThanOrEqual(2);
+    for (const who of ["doctorA", "nurseA", "dispenserA", "adminAAal1"] as const) {
+      for (const t of ["invoices", "payments", "savings_plans", "packages", "referral_commissions"]) {
+        expect((await u[who].client.from(t).select("id")).data ?? [], `${who} ${t}`).toHaveLength(0);
+      }
+    }
+    expect((await u.receptionA.client.from("referral_commissions").select("id")).data ?? []).toHaveLength(0);
+    expect((await u.adminA.client.from("referral_commissions").select("id")).data!.length).toBeGreaterThanOrEqual(1);
+    expect((await u.dispenserA.client.from("products").select("id")).data!.length).toBeGreaterThanOrEqual(4);
+    expect((await u.adminA.client.from("stock_batches").select("id")).data!.length).toBeGreaterThanOrEqual(5);
+    for (const who of ["doctorA", "nurseA", "receptionA", "adminAAal1"] as const) {
+      for (const t of ["products", "stock_batches", "sales", "sale_items"]) {
+        expect((await u[who].client.from(t).select("id")).data ?? [], `${who} ${t}`).toHaveLength(0);
+      }
+    }
+    expect((await u.receptionA.client.from("packages").insert({ name: "Receptionist price", price: 5 })).error?.code).toBe(RLS_DENIED);
+  });
+
+  it("invoice totals, numbers, paid amount and status are computed by the database", async () => {
+    const { data: last } = await service.from("invoices").select("invoice_no").eq("clinic_id", CLINIC_A_ID).order("invoice_no", { ascending: false }).limit(1).single();
+    const inv = await newInvoice({ discount: 100, subtotal: 1, total: 1, paid: 999, status: "paid", invoice_no: 1, created_by: u.doctorA.userId });
+    expect(inv.error).toBeNull();
+    expect(inv.data).toMatchObject({ subtotal: 1000, total: 900, paid: 0, status: "open", invoice_no: last!.invoice_no + 1, created_by: u.receptionA.userId });
+    expect((await newInvoice({ items: [{ name: "Bad", qty: 0, unit_price: 5 }] })).error?.code).toBe("23514");
+    expect((await newInvoice({ discount: 5000 })).error?.code).toBe("23514");
+    expect((await newInvoice({ instalments: [{ due_on: "2027-01-01", amount: 400 }, { due_on: "2027-02-01", amount: 400 }] })).error?.code).toBe("23514");
+    const planned = await newInvoice({ instalments: [{ due_on: "2027-01-01", amount: 400 }, { due_on: "2027-02-01", amount: 600 }] });
+    expect(planned.error).toBeNull();
+    // Number and patient never change.
+    const upd = await u.receptionA.client.from("invoices").update({ invoice_no: 1, person_id: PERSON_A_ID }).eq("id", inv.data!.id).select("invoice_no, person_id").single();
+    expect(upd.data).toMatchObject({ invoice_no: inv.data!.invoice_no, person_id: PERSON_A3_ID });
+    // Cleanup: cancel (Clinic Admin, with a reason). Receptionist cannot cancel.
+    expect((await u.receptionA.client.from("invoices").update({ status: "cancelled", cancelled_reason: "test" }).eq("id", inv.data!.id)).error?.code).toBe(RLS_DENIED);
+    for (const id of [inv.data!.id, planned.data!.id]) {
+      expect((await u.adminA.client.from("invoices").update({ status: "cancelled", cancelled_reason: "isolation test" }).eq("id", id)).error).toBeNull();
+    }
+    expect((await u.receptionA.client.from("invoices").delete().eq("id", inv.data!.id).select()).data ?? []).toHaveLength(0);
+  });
+
+  it("payments: no overpaying, receipts numbered, receiver stamped, never edited; only the Clinic Admin voids", async () => {
+    const inv = (await newInvoice()).data!;
+    const over = await u.receptionA.client.from("payments").insert({ person_id: PERSON_A3_ID, invoice_id: inv.id, amount: 1001 });
+    expect(over.error?.code).toBe("23514");
+    const wrongPerson = await u.receptionA.client.from("payments").insert({ person_id: PERSON_A_ID, invoice_id: inv.id, amount: 10 });
+    expect(wrongPerson.error?.code).toBe("23503");
+    const p1 = await u.receptionA.client.from("payments").insert({ person_id: PERSON_A3_ID, invoice_id: inv.id, amount: 400, received_by: u.doctorA.userId, receipt_no: 1 })
+      .select("id, receipt_no, received_by").single();
+    expect(p1.error).toBeNull();
+    expect(p1.data!.received_by).toBe(u.receptionA.userId);
+    const p2 = await u.receptionA.client.from("payments").insert({ person_id: PERSON_A3_ID, invoice_id: inv.id, amount: 600 }).select("id, receipt_no").single();
+    expect(p2.data!.receipt_no).toBe(p1.data!.receipt_no + 1);
+    expect((await service.from("invoices").select("paid, status").eq("id", inv.id).single()).data).toMatchObject({ paid: 1000, status: "paid" });
+    expect((await u.receptionA.client.from("payments").insert({ person_id: PERSON_A3_ID, invoice_id: inv.id, amount: 1 })).error?.code).toBe("23514");
+
+    expect((await u.receptionA.client.from("payments").update({ amount: 1 }).eq("id", p1.data!.id)).error?.code).toBe(RLS_DENIED);
+    expect((await u.receptionA.client.from("payments").update({ voided: true, voided_reason: "mistake" }).eq("id", p1.data!.id)).error?.code).toBe(RLS_DENIED);
+    expect((await u.adminA.client.from("payments").update({ voided: true }).eq("id", p1.data!.id)).error?.code).toBe("23514");
+    expect((await u.receptionA.client.from("payments").delete().eq("id", p1.data!.id).select()).data ?? []).toHaveLength(0);
+    // Clinic Admin voids both, then the invoice can be cancelled.
+    for (const p of [p1.data!, p2.data!]) {
+      const v = await u.adminA.client.from("payments").update({ voided: true, voided_reason: "isolation test", amount: 1 }).eq("id", p.id).select("voided, amount, voided_by").single();
+      expect(v.error).toBeNull();
+      expect(v.data!.voided_by).toBe(u.adminA.userId);
+      expect(v.data!.amount).toBeGreaterThan(1);
+    }
+    expect((await service.from("invoices").select("paid, status").eq("id", inv.id).single()).data).toMatchObject({ paid: 0, status: "open" });
+    expect((await u.adminA.client.from("payments").update({ voided: false }).eq("id", p1.data!.id)).error?.code).toBe("23514");
+    expect((await u.adminA.client.from("invoices").update({ status: "cancelled", cancelled_reason: "isolation test" }).eq("id", inv.id)).error).toBeNull();
+    expect((await u.receptionA.client.from("payments").insert({ person_id: PERSON_A3_ID, invoice_id: inv.id, amount: 1 })).error?.code).toBe("23514");
+  });
+
+  it("savings: deposits add up, only what was saved can pay the same patient's invoice, used deposits cannot be voided", async () => {
+    const plan = (await u.receptionA.client.from("savings_plans").insert({ person_id: PERSON_A3_ID, target_amount: 5000, monthly_amount: 1000 }).select("id").single()).data!;
+    const dep = (await u.receptionA.client.from("payments").insert({ person_id: PERSON_A3_ID, savings_plan_id: plan.id, amount: 700 }).select("id").single()).data!;
+    const inv = (await newInvoice()).data!;
+    const tooMuch = await u.receptionA.client.from("payments").insert({ person_id: PERSON_A3_ID, invoice_id: inv.id, savings_plan_id: plan.id, amount: 701, method: "savings" });
+    expect(tooMuch.error?.code).toBe("23514");
+    const notMarked = await u.receptionA.client.from("payments").insert({ person_id: PERSON_A3_ID, invoice_id: inv.id, savings_plan_id: plan.id, amount: 100, method: "cash" });
+    expect(notMarked.error?.code).toBe("23514");
+    const otherPatient = await u.receptionA.client.from("payments").insert({ person_id: PERSON_A_ID, invoice_id: INVOICE_A_ID, savings_plan_id: plan.id, amount: 100, method: "savings" });
+    expect(otherPatient.error?.code).toBe("23503");
+    const move = await u.receptionA.client.from("payments").insert({ person_id: PERSON_A3_ID, invoice_id: inv.id, savings_plan_id: plan.id, amount: 700, method: "savings" }).select("id").single();
+    expect(move.error).toBeNull();
+    expect((await service.from("invoices").select("paid").eq("id", inv.id).single()).data!.paid).toBe(700);
+    expect((await u.adminA.client.from("payments").update({ voided: true, voided_reason: "test" }).eq("id", dep.id)).error?.code).toBe("23514");
+    // Undo: void the transfer, then the deposit; cancel the invoice and close the plan.
+    expect((await u.adminA.client.from("payments").update({ voided: true, voided_reason: "isolation test" }).eq("id", move.data!.id)).error).toBeNull();
+    expect((await u.adminA.client.from("payments").update({ voided: true, voided_reason: "isolation test" }).eq("id", dep.id)).error).toBeNull();
+    expect((await u.adminA.client.from("invoices").update({ status: "cancelled", cancelled_reason: "isolation test" }).eq("id", inv.id)).error).toBeNull();
+    expect((await u.receptionA.client.from("savings_plans").update({ status: "closed" }).eq("id", plan.id)).error).toBeNull();
+    expect((await u.receptionA.client.from("savings_plans").update({ status: "active" }).eq("id", plan.id)).error?.code).toBe("23514");
+    expect((await u.receptionA.client.from("payments").insert({ person_id: PERSON_A3_ID, savings_plan_id: plan.id, amount: 10 })).error?.code).toBe("23514");
+  });
+
+  it("only the Clinic Admin closes a savings plan that still holds money (refund)", async () => {
+    const plan = (await u.receptionA.client.from("savings_plans").insert({ person_id: PERSON_A3_ID, target_amount: 5000, monthly_amount: 1000 }).select("id").single()).data!;
+    expect((await u.receptionA.client.from("payments").insert({ person_id: PERSON_A3_ID, savings_plan_id: plan.id, amount: 300 })).error).toBeNull();
+    expect((await u.receptionA.client.from("savings_plans").update({ status: "closed" }).eq("id", plan.id)).error?.code).toBe(RLS_DENIED);
+    expect((await u.adminA.client.from("savings_plans").update({ status: "closed" }).eq("id", plan.id)).error).toBeNull();
+  });
+
+  it("a clinic on the Basic plan has no billing or dispensary, even through the API", async () => {
+    await service.from("subscriptions").update({ plan: "basic" }).eq("clinic_id", CLINIC_B_ID);
+    try {
+      expect((await u.receptionB.client.rpc("my_clinic_features")).data).toEqual({ pro: false });
+      expect((await u.receptionB.client.from("invoices").select("id")).data ?? []).toHaveLength(0);
+      const ins = await u.receptionB.client.from("invoices").insert({ person_id: PERSON_B_ID, items: anItem });
+      expect(ins.error?.code).toBe(RLS_DENIED);
+      expect((await u.adminB.client.from("products").select("id")).data ?? []).toHaveLength(0);
+      expect((await u.adminB.client.rpc("record_sale", { p_items: [{ product_id: PRODUCT_B_ID, qty: 1 }] })).error?.code).toBe(RLS_DENIED);
+    } finally {
+      await service.from("subscriptions").update({ plan: "pro" }).eq("clinic_id", CLINIC_B_ID);
+    }
+    expect((await u.receptionB.client.rpc("my_clinic_features")).data).toEqual({ pro: true });
+  });
+
+  it("record_sale: dispensary only, own products, earliest unexpired batch, prices from the list, all or nothing", async () => {
+    const batches = async () => (await service.from("stock_batches").select("batch_no, qty_left").eq("product_id", PRODUCT_A_IDS[2]).order("batch_no")).data!;
+    const before = await batches();
+    expect((await u.receptionA.client.rpc("record_sale", { p_items: [{ product_id: PRODUCT_A_IDS[2], qty: 1 }] })).error?.code).toBe(RLS_DENIED);
+    expect((await u.dispenserA.client.rpc("record_sale", { p_items: [{ product_id: PRODUCT_B_ID, qty: 1 }] })).error?.code).toBe("23503");
+    // Not enough unexpired stock (the expired batch is never used): nothing changes.
+    const short = await u.dispenserA.client.rpc("record_sale", { p_items: [{ product_id: PRODUCT_A_IDS[0], qty: 2 }, { product_id: PRODUCT_A_IDS[2], qty: 120 }] });
+    expect(short.error?.code).toBe("23514");
+    expect(await batches()).toEqual(before);
+    expect((await service.from("stock_batches").select("qty_left").eq("product_id", PRODUCT_A_IDS[0]).single()).data!.qty_left).toBe(500);
+
+    const sale = await u.dispenserA.client.rpc("record_sale", { p_items: [{ product_id: PRODUCT_A_IDS[2], qty: 5 }], p_discount: 2, p_customer_name: "Fake customer" });
+    expect(sale.error).toBeNull();
+    const { data: s } = await u.dispenserA.client.from("sales").select("total, subtotal, discount, sold_by, clinic_id").eq("id", sale.data).single();
+    expect(s).toMatchObject({ subtotal: 30, discount: 2, total: 28, sold_by: u.dispenserA.userId, clinic_id: CLINIC_A_ID });
+    const after = await batches();
+    expect(after.find((b) => b.batch_no === "CA-090")!.qty_left).toBe(before.find((b) => b.batch_no === "CA-090")!.qty_left - 5);
+    expect(after.find((b) => b.batch_no === "CA-050")!.qty_left).toBe(40);
+    expect((await u.dispenserA.client.rpc("record_sale", { p_items: [{ product_id: PRODUCT_A_IDS[2], qty: 1 }], p_discount: 50 })).error?.code).toBe("23514");
+
+    // Sales are written only by the function; voiding is Clinic Admin only and returns the stock.
+    expect((await u.dispenserA.client.from("sales").update({ total: 0 }).eq("id", sale.data).select()).data ?? []).toHaveLength(0);
+    expect((await u.dispenserA.client.rpc("void_sale", { p_sale: sale.data, p_reason: "test" })).error?.code).toBe(RLS_DENIED);
+    expect((await u.adminB.client.rpc("void_sale", { p_sale: sale.data, p_reason: "test" })).error?.code).toBe("23503");
+    expect((await u.adminA.client.rpc("void_sale", { p_sale: sale.data, p_reason: "isolation test" })).error).toBeNull();
+    expect(await batches()).toEqual(before);
+    expect((await u.adminA.client.rpc("void_sale", { p_sale: sale.data, p_reason: "again" })).error?.code).toBe("23514");
+  });
+
+  it("stock corrections need a reason; the received quantity and product never change", async () => {
+    const { data: b } = await service.from("stock_batches").select("id, qty_left").eq("product_id", PRODUCT_A_IDS[3]).single();
+    const c = u.dispenserA.client;
+    expect((await c.from("stock_batches").update({ qty_left: b!.qty_left - 1 }).eq("id", b!.id)).error?.code).toBe("23514");
+    expect((await c.from("stock_batches").update({ qty_received: 999 }).eq("id", b!.id)).error?.code).toBe("23514");
+    const ok = await c.from("stock_batches").update({ qty_left: b!.qty_left - 1, adjust_reason: "Damaged bottle", product_id: PRODUCT_A_IDS[0] })
+      .eq("id", b!.id).select("qty_left, product_id").single();
+    expect(ok.data).toMatchObject({ qty_left: b!.qty_left - 1, product_id: PRODUCT_A_IDS[3] });
+    expect((await c.from("stock_batches").update({ qty_left: 9999, adjust_reason: "Recount high" }).eq("id", b!.id)).error?.code).toBe("23514");
+    await service.from("stock_batches").update({ qty_left: b!.qty_left }).eq("id", b!.id);
+    // A received batch starts full whatever the client sends.
+    const nb = await c.from("stock_batches").insert({ product_id: PRODUCT_A_IDS[3], batch_no: "TEST-1", expiry_on: "2030-01-01", qty_received: 10, qty_left: 3 }).select("id, qty_left").single();
+    expect(nb.data!.qty_left).toBe(10);
+    await service.from("stock_batches").delete().eq("id", nb.data!.id);
+  });
+
+  it("instalment reminders are prepared the day before and disappear once paid", async () => {
+    await u.receptionA.client.rpc("generate_my_reminders");
+    const rem = async () => (await u.receptionA.client.from("reminders").select("id, kind, message, status").eq("source_id", INVOICE_A_ID).eq("status", "pending")).data ?? [];
+    const before = await rem();
+    expect(before).toHaveLength(1);
+    expect(before[0].kind).toBe("payment");
+    expect(before[0].message).toContain("Rs. 20,000");
+    expect((await u.receptionB.client.from("reminders").select("id").eq("source_id", INVOICE_A_ID)).data ?? []).toHaveLength(0);
+    const pay = await u.receptionA.client.from("payments").insert({ person_id: PERSON_A_ID, invoice_id: INVOICE_A_ID, amount: 20000 }).select("id").single();
+    expect(pay.error).toBeNull();
+    await u.receptionA.client.rpc("generate_my_reminders");
+    expect(await rem()).toHaveLength(0);
+    await u.adminA.client.from("payments").update({ voided: true, voided_reason: "isolation test" }).eq("id", pay.data!.id);
     expect((await u.receptionA.client.rpc("generate_my_reminders")).data).toBe(1);
   });
 });

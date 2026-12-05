@@ -16,7 +16,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { AddMemberForm, ConditionForm, ConditionToggle, ConsentForm, UnlinkButton } from "@/components/patients/family-forms";
 import { EditPatientForm } from "@/components/patients/patient-form";
 import { GaBar } from "@/components/pregnancy/ga-bar";
-import { isClinical, requirePatientAccess } from "@/lib/auth/guards";
+import { BILLING_ROLES, clinicHasPro, isClinical, requirePatientAccess } from "@/lib/auth/guards";
+import { PatientBilling } from "@/components/billing/patient-billing";
 import { CONDITION_LABEL, RELATION_LABEL, THALASSEMIA_LABEL, relationsOf, type RelRow } from "@/lib/family";
 import { formatDate } from "@/lib/labels";
 import { LANGUAGE_OPTIONS, ageFrom, patientNo } from "@/lib/patients";
@@ -48,6 +49,7 @@ function initials(name: string) {
 async function Profile({ params, searchParams }: Props) {
   const ctx = await requirePatientAccess();
   const clinical = isClinical(ctx);
+  const billing = BILLING_ROLES.includes(ctx.staff.role) && (ctx.staff.role !== "clinic_admin" || ctx.aal === "aal2") && (await clinicHasPro());
   const { id } = await params;
   const { registered, born } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -373,6 +375,8 @@ async function Profile({ params, searchParams }: Props) {
               <div className="mt-3"><BookAppointmentForm personId={p.id} doctors={doctorRes.data ?? []} compact /></div>
             </details>
           </Panel>
+
+          {billing && <PatientBilling personId={p.id} />}
 
           <Panel title="Consent" description="Which family member the patient allows to receive what.">
             <ConsentForm

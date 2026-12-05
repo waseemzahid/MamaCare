@@ -13,6 +13,7 @@ import {
   SEED_CLINICS, SEED_CONSENTS, SEED_FAMILIES, SEED_MEDICAL_HISTORY, SEED_PERSONS, SEED_PREGNANCIES,
   SEED_RELATIONSHIPS, SEED_SECRETS_FILE, SEED_THALASSEMIA, SEED_USERS,
   APPOINTMENT_A3_ID, APPOINTMENT_A_ID, APPOINTMENT_B_ID, BABY_AGE_DAYS, BABY_A_ID, CLINIC_A_ID, CLINIC_B_ID,
+  COMMISSION_A_ID, INVOICE_A3_ID, INVOICE_A_ID, INVOICE_B_ID, PACKAGE_A_IDS, PACKAGE_B_ID, PRODUCT_A_IDS, PRODUCT_B_ID, SAVINGS_A_ID,
   DELIVERY_A_ID, PERSON_A3_ID, PERSON_A4_ID, PERSON_A_ID, PERSON_B_ID, PREGNANCY_A4_ID, PREGNANCY_A_ID, VISIT_A_IDS,
 } from "./lib/fixtures";
 import { totp } from "./lib/totp";
@@ -194,6 +195,61 @@ async function main() {
     { clinic_id: CLINIC_A_ID, person_id: BABY_A_ID, measured_on: day(-BABY_AGE_DAYS + 42), weight_kg: 4.6, height_cm: 55, head_cm: 37.5 },
   ]), "growth records");
   console.log("  ✓ visits, appointments, a delivered baby with EPI schedule and growth records");
+
+  // Weeks 9-10 (all FAKE). Test clinics only, explicit clinic_id filter: start clean each seed.
+  const testClinics = [CLINIC_A_ID, CLINIC_B_ID];
+  for (const t of ["sale_items", "sales", "stock_batches", "products", "payments", "invoices", "savings_plans", "referral_commissions", "packages"]) {
+    check(await admin.from(t).delete().in("clinic_id", testClinics), `clear test ${t}`);
+  }
+  check(await admin.from("packages").insert([
+    { id: PACKAGE_A_IDS[0], clinic_id: CLINIC_A_ID, name: "Consultation", kind: "service", price: 1500 },
+    { id: PACKAGE_A_IDS[1], clinic_id: CLINIC_A_ID, name: "Ultrasound", kind: "service", price: 2500 },
+    { id: PACKAGE_A_IDS[2], clinic_id: CLINIC_A_ID, name: "Normal delivery package", kind: "package", price: 60000, description: "Fake: room, nursing and doctor fee" },
+    { id: PACKAGE_A_IDS[3], clinic_id: CLINIC_A_ID, name: "C-section package", kind: "package", price: 120000 },
+    { id: PACKAGE_B_ID, clinic_id: CLINIC_B_ID, name: "Consultation", kind: "service", price: 1000 },
+  ]), "price lists");
+  check(await admin.from("invoices").insert([
+    {
+      id: INVOICE_A_ID, clinic_id: CLINIC_A_ID, person_id: PERSON_A_ID, issued_on: day(-30), discount: 2500, notes: "Fake: delivery package booked",
+      items: [{ name: "Normal delivery package", qty: 1, unit_price: 60000, package_id: PACKAGE_A_IDS[2] }, { name: "Ultrasound", qty: 1, unit_price: 2500, package_id: PACKAGE_A_IDS[1] }],
+      instalments: [{ due_on: day(-30), amount: 20000 }, { due_on: day(1), amount: 20000 }, { due_on: day(31), amount: 20000 }],
+    },
+    { id: INVOICE_A3_ID, clinic_id: CLINIC_A_ID, person_id: PERSON_A3_ID, issued_on: day(0), discount: 0, notes: null, instalments: [], items: [{ name: "Consultation", qty: 1, unit_price: 1500, package_id: PACKAGE_A_IDS[0] }] },
+    { id: INVOICE_B_ID, clinic_id: CLINIC_B_ID, person_id: PERSON_B_ID, issued_on: day(0), discount: 0, notes: null, instalments: [], items: [{ name: "Consultation", qty: 1, unit_price: 1000 }] },
+  ]), "invoices");
+  check(await admin.from("savings_plans").insert({
+    id: SAVINGS_A_ID, clinic_id: CLINIC_A_ID, person_id: PERSON_A3_ID, pregnancy_id: "9a000000-0000-4000-8000-0000000000a2",
+    target_amount: 60000, monthly_amount: 10000, start_on: day(-62),
+  }), "savings plan");
+  check(await admin.from("payments").insert([
+    { clinic_id: CLINIC_A_ID, person_id: PERSON_A_ID, invoice_id: INVOICE_A_ID, amount: 20000, method: "cash", paid_on: day(-30), notes: "Fake advance" },
+    { clinic_id: CLINIC_A_ID, person_id: PERSON_A3_ID, invoice_id: INVOICE_A3_ID, amount: 1500, method: "jazzcash", reference: "FAKE-123", paid_on: day(0) },
+    { clinic_id: CLINIC_A_ID, person_id: PERSON_A3_ID, savings_plan_id: SAVINGS_A_ID, amount: 10000, method: "cash", paid_on: day(-62) },
+    { clinic_id: CLINIC_A_ID, person_id: PERSON_A3_ID, savings_plan_id: SAVINGS_A_ID, amount: 10000, method: "easypaisa", paid_on: day(-31) },
+  ]), "payments");
+  check(await admin.from("referral_commissions").insert({
+    id: COMMISSION_A_ID, clinic_id: CLINIC_A_ID, partner_name: "Fake City Lab", kind: "lab", test_name: "CBC", amount: 300, referred_on: day(-3),
+  }), "commission");
+
+  check(await admin.from("products").insert([
+    { id: PRODUCT_A_IDS[0], clinic_id: CLINIC_A_ID, name: "Folic Acid", strength: "5 mg", form: "tablet", unit: "tablet", sale_price: 2.5, reorder_level: 50 },
+    { id: PRODUCT_A_IDS[1], clinic_id: CLINIC_A_ID, name: "Ferrous Sulphate", strength: "200 mg", form: "tablet", unit: "tablet", sale_price: 4, reorder_level: 50 },
+    { id: PRODUCT_A_IDS[2], clinic_id: CLINIC_A_ID, name: "Calcium + Vitamin D", form: "tablet", unit: "tablet", sale_price: 6, reorder_level: 20 },
+    { id: PRODUCT_A_IDS[3], clinic_id: CLINIC_A_ID, name: "Paracetamol Syrup", strength: "120 mg/5 ml", form: "syrup", unit: "bottle", sale_price: 95, reorder_level: 5 },
+    { id: PRODUCT_B_ID, clinic_id: CLINIC_B_ID, name: "Folic Acid", strength: "5 mg", form: "tablet", unit: "tablet", sale_price: 3, reorder_level: 20 },
+  ]), "products");
+  const { data: seededBatches, error: batchErr } = await admin.from("stock_batches").insert([
+    { clinic_id: CLINIC_A_ID, product_id: PRODUCT_A_IDS[0], batch_no: "FA-001", expiry_on: day(400), qty_received: 500, qty_left: 500, cost_price: 1.8, supplier: "Fake Pharma" },
+    { clinic_id: CLINIC_A_ID, product_id: PRODUCT_A_IDS[1], batch_no: "FS-007", expiry_on: day(300), qty_received: 200, qty_left: 200, cost_price: 3 },
+    { clinic_id: CLINIC_A_ID, product_id: PRODUCT_A_IDS[2], batch_no: "CA-090", expiry_on: day(45), qty_received: 100, qty_left: 100 },
+    { clinic_id: CLINIC_A_ID, product_id: PRODUCT_A_IDS[2], batch_no: "CA-050", expiry_on: day(-5), qty_received: 40, qty_left: 40 },
+    { clinic_id: CLINIC_A_ID, product_id: PRODUCT_A_IDS[3], batch_no: "PS-210", expiry_on: day(500), qty_received: 24, qty_left: 24, cost_price: 70 },
+    { clinic_id: CLINIC_B_ID, product_id: PRODUCT_B_ID, batch_no: "B-FA-1", expiry_on: day(400), qty_received: 100, qty_left: 100 },
+  ]).select("id, batch_no");
+  check({ error: batchErr }, "stock batches");
+  const fs007 = (seededBatches ?? []).find((b) => b.batch_no === "FS-007");
+  if (fs007) check(await admin.from("stock_batches").update({ qty_left: 30, adjust_reason: "Fake: seed low stock" }).eq("id", fs007.id).eq("clinic_id", CLINIC_A_ID), "low stock");
+  console.log("  ✓ price list, invoices with instalments, a savings plan, medicines with batches (low, near-expiry, expired)");
 
   writeFileSync(SEED_SECRETS_FILE, JSON.stringify(secrets, null, 2));
   console.log(`Done. TOTP secrets for seeded accounts saved to ${SEED_SECRETS_FILE} (gitignored).`);
