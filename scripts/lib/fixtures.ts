@@ -10,7 +10,8 @@ export type SeedUser = {
   name: string;
   kind: "super_admin" | "staff";
   clinicId?: string;
-  role?: "clinic_admin" | "doctor" | "receptionist" | "nurse" | "dispenser";
+  role?: "clinic_admin" | "doctor" | "receptionist" | "nurse" | "dispenser" | "sonographer" | "pharmacist" | "cashier" | "assistant";
+  /** Signs in with the emailed code in tests (super admin and Clinic Admins). */
   mfa: boolean;
 };
 
@@ -21,6 +22,10 @@ export const SEED_USERS: SeedUser[] = [
   { key: "receptionA", email: "reception.a@mamacare.test", name: "Test Receptionist A", kind: "staff", clinicId: CLINIC_A_ID, role: "receptionist", mfa: false },
   { key: "nurseA", email: "nurse.a@mamacare.test", name: "Test Nurse A", kind: "staff", clinicId: CLINIC_A_ID, role: "nurse", mfa: false },
   { key: "dispenserA", email: "dispenser.a@mamacare.test", name: "Test Dispenser A", kind: "staff", clinicId: CLINIC_A_ID, role: "dispenser", mfa: false },
+  { key: "sonographerA", email: "sonographer.a@mamacare.test", name: "Test Sonographer A", kind: "staff", clinicId: CLINIC_A_ID, role: "sonographer", mfa: false },
+  { key: "pharmacistA", email: "pharmacist.a@mamacare.test", name: "Test Pharmacist A", kind: "staff", clinicId: CLINIC_A_ID, role: "pharmacist", mfa: false },
+  { key: "cashierA", email: "cashier.a@mamacare.test", name: "Test Cashier A", kind: "staff", clinicId: CLINIC_A_ID, role: "cashier", mfa: false },
+  { key: "assistantA", email: "assistant.a@mamacare.test", name: "Test Assistant A", kind: "staff", clinicId: CLINIC_A_ID, role: "assistant", mfa: false },
   { key: "adminB", email: "admin.b@mamacare.test", name: "Dr. Test Owner B", kind: "staff", clinicId: CLINIC_B_ID, role: "clinic_admin", mfa: true },
   { key: "doctorB", email: "doctor.b@mamacare.test", name: "Dr. Test Doctor B", kind: "staff", clinicId: CLINIC_B_ID, role: "doctor", mfa: false },
   { key: "receptionB", email: "reception.b@mamacare.test", name: "Test Receptionist B", kind: "staff", clinicId: CLINIC_B_ID, role: "receptionist", mfa: false },
@@ -31,7 +36,6 @@ export const SEED_CLINICS = [
   { id: CLINIC_B_ID, name: "Clinic B (Test)", city: "Multan", type: "maternity_home" as const },
 ];
 
-export const SEED_SECRETS_FILE = ".seed-secrets.local.json";
 
 // FAKE families and patients (invented names, numbers and CNICs).
 export const FAMILY_A_ID = "fa000000-0000-4000-8000-0000000000a1";
@@ -121,3 +125,10 @@ export const PRODUCT_A_IDS = [
   "d1a00000-0000-4000-8000-0000000000a4", // Paracetamol syrup
 ];
 export const PRODUCT_B_ID = "d1b00000-0000-4000-8000-0000000000b1";
+
+// Ultrasound reports (FAKE). A1 finalized with an addendum, A2 a draft, B1 finalized.
+export const ULTRASOUND_A_ID = "7a000000-0000-4000-8000-0000000000a1";
+export const ULTRASOUND_A_DRAFT_ID = "7a000000-0000-4000-8000-0000000000a2";
+export const ULTRASOUND_B_ID = "7b000000-0000-4000-8000-0000000000b1";
+export const ADDENDUM_A_ID = "7c000000-0000-4000-8000-0000000000a1";
+export const ADDENDUM_B_ID = "7c000000-0000-4000-8000-0000000000b1";

@@ -16,7 +16,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { AddMemberForm, ConditionForm, ConditionToggle, ConsentForm, UnlinkButton } from "@/components/patients/family-forms";
 import { EditPatientForm } from "@/components/patients/patient-form";
 import { GaBar } from "@/components/pregnancy/ga-bar";
-import { BILLING_ROLES, clinicHasPro, isClinical, requirePatientAccess } from "@/lib/auth/guards";
+import { BILLING_ROLES, clinicHasPro, isClinical, requirePatientAccess, ULTRASOUND_WRITE_ROLES } from "@/lib/auth/guards";
 import { PatientBilling } from "@/components/billing/patient-billing";
 import { CONDITION_LABEL, RELATION_LABEL, THALASSEMIA_LABEL, relationsOf, type RelRow } from "@/lib/family";
 import { formatDate } from "@/lib/labels";
@@ -116,7 +116,12 @@ async function Profile({ params, searchParams }: Props) {
         <Link href="/dashboard/patients" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-plum">
           <ArrowLeft className="size-4" /> All patients
         </Link>
-        <Link href={`/print/consent/${p.id}`} target="_blank" className="text-sm font-medium text-teal hover:underline">Print consent form (Urdu)</Link>
+        <div className="flex flex-wrap gap-4">
+          {clinical && ULTRASOUND_WRITE_ROLES.includes(ctx.staff.role) && (
+            <Link href={`/dashboard/ultrasound/new?person=${p.id}`} className="text-sm font-medium text-teal hover:underline">New ultrasound report</Link>
+          )}
+          <Link href={`/print/consent/${p.id}`} target="_blank" className="text-sm font-medium text-teal hover:underline">Print consent form (Urdu)</Link>
+        </div>
       </div>
 
       {born && (

@@ -2,24 +2,21 @@
  * Seeds FAKE data only: 1 super admin, Clinic A and Clinic B, each with a Clinic
  * Admin, a doctor and a receptionist (Clinic A also a nurse and a dispenser), plus fake patients. Safe to re-run (idempotent).
  *
- * TOTP factors are (re-)enrolled for the super admin and Clinic Admins; their
- * secrets are written to .seed-secrets.local.json (gitignored) so the isolation
- * tests can complete 2-step login. Run: npm run seed
+ * Sign-in uses an emailed code; mail to the reserved *.test addresses is stored
+ * in dev_mail_outbox instead of being sent. Run: npm run seed
  */
-import { writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { assertFakeDataTarget, env } from "./lib/env";
 import {
   SEED_CLINICS, SEED_CONSENTS, SEED_FAMILIES, SEED_MEDICAL_HISTORY, SEED_PERSONS, SEED_PREGNANCIES,
-  SEED_RELATIONSHIPS, SEED_SECRETS_FILE, SEED_THALASSEMIA, SEED_USERS,
+  SEED_RELATIONSHIPS, SEED_THALASSEMIA, SEED_USERS,
   APPOINTMENT_A3_ID, APPOINTMENT_A_ID, APPOINTMENT_B_ID, BABY_AGE_DAYS, BABY_A_ID, CLINIC_A_ID, CLINIC_B_ID,
   COMMISSION_A_ID, INVOICE_A3_ID, INVOICE_A_ID, INVOICE_B_ID, PACKAGE_A_IDS, PACKAGE_B_ID, PRODUCT_A_IDS, PRODUCT_B_ID, SAVINGS_A_ID,
-  DELIVERY_A_ID, PERSON_A3_ID, PERSON_A4_ID, PERSON_A_ID, PERSON_B_ID, PREGNANCY_A4_ID, PREGNANCY_A_ID, VISIT_A_IDS,
+  ULTRASOUND_A_ID, ULTRASOUND_A_DRAFT_ID, ULTRASOUND_B_ID, ADDENDUM_A_ID, ADDENDUM_B_ID,
+  DELIVERY_A_ID, PERSON_A3_ID, PERSON_A4_ID, PERSON_A_ID, PERSON_B_ID, PREGNANCY_A4_ID, PREGNANCY_A_ID, PREGNANCY_B_ID, VISIT_A_IDS,
 } from "./lib/fixtures";
-import { totp } from "./lib/totp";
 
 const url = env("NEXT_PUBLIC_SUPABASE_URL");
-const publishableKey = env("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
 const secretKey = env("SUPABASE_SECRET_KEY");
 const password = env("SEED_USER_PASSWORD");
 assertFakeDataTarget(url);
@@ -62,23 +59,10 @@ async function upsertUser(email: string, name: string): Promise<string> {
   return created.user.id;
 }
 
-async function enrollTotp(userId: string, email: string): Promise<string> {
+/** Login is by emailed code now: remove any authenticator factors left from before. */
+async function removeTotpFactors(userId: string) {
   const { factors } = must(await admin.auth.admin.mfa.listFactors({ userId }), "listFactors");
-  for (const f of factors) {
-    check(await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId }), "deleteFactor");
-  }
-  const client = createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  check(await client.auth.signInWithPassword({ email, password }), `sign in ${email}`);
-  const enrolled = must(
-    await client.auth.mfa.enroll({ factorType: "totp", friendlyName: "Seed authenticator" }),
-    `enroll ${email}`,
-  );
-  check(
-    await client.auth.mfa.challengeAndVerify({ factorId: enrolled.id, code: totp(enrolled.totp.secret) }),
-    `verify ${email}`,
-  );
-  await client.auth.signOut();
-  return enrolled.totp.secret;
+  for (const f of factors) check(await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId }), "deleteFactor");
 }
 
 async function main() {
@@ -98,7 +82,6 @@ async function main() {
     "upsert subscriptions",
   );
 
-  const secrets: Record<string, string> = {};
   for (const u of SEED_USERS) {
     const userId = await upsertUser(u.email, u.name);
     if (u.kind === "super_admin") {
@@ -114,8 +97,11 @@ async function main() {
         `upsert staff ${u.email}`,
       );
     }
-    if (u.mfa) secrets[u.email] = await enrollTotp(userId, u.email);
-    console.log(`  ✓ ${u.email}${u.role ? ` (${u.role})` : " (super admin)"}${u.mfa ? " + 2-step login" : ""}`);
+    await removeTotpFactors(userId);
+    // Fresh sign-in state for the FAKE account (codes, remembered devices), so tests start clean.
+    check(await admin.from("login_codes").delete().eq("user_id", userId), "clear login codes");
+    check(await admin.from("trusted_devices").delete().eq("user_id", userId), "clear trusted devices");
+    console.log(`  ✓ ${u.email}${u.role ? ` (${u.role})` : " (super admin)"}`);
   }
 
   // Fake patients. The secret key bypasses RLS, so clinic_id is always set explicitly.
@@ -251,8 +237,29 @@ async function main() {
   if (fs007) check(await admin.from("stock_batches").update({ qty_left: 30, adjust_reason: "Fake: seed low stock" }).eq("id", fs007.id).eq("clinic_id", CLINIC_A_ID), "low stock");
   console.log("  ✓ price list, invoices with instalments, a savings plan, medicines with batches (low, near-expiry, expired)");
 
-  writeFileSync(SEED_SECRETS_FILE, JSON.stringify(secrets, null, 2));
-  console.log(`Done. TOTP secrets for seeded accounts saved to ${SEED_SECRETS_FILE} (gitignored).`);
+  // Ultrasound (FAKE). Finalized reports and addenda are locked / append-only,
+  // so they are created once and kept (ignoreDuplicates), never rewritten.
+  const finalizedAt = new Date(Date.now() - 86_400_000).toISOString();
+  check(await admin.from("ultrasound_reports").upsert([
+    {
+      id: ULTRASOUND_A_ID, clinic_id: CLINIC_A_ID, person_id: PERSON_A_ID, pregnancy_id: PREGNANCY_A_ID, study_type: "obstetric", scan_date: day(-1),
+      fetus_count: 1, presentation: "Cephalic", fetal_heart_bpm: 144, bpd_mm: 66.2, hc_mm: 240.5, ac_mm: 218, fl_mm: 49.3, efw_g: 980, ga_weeks: 26, ga_days: 3,
+      placenta: "Posterior, upper segment", liquor: "Adequate", findings: "Fake: single live intrauterine fetus.", impression: "Fake: normal growth for 26 weeks.",
+      status: "finalized", finalized_at: finalizedAt,
+    },
+    { id: ULTRASOUND_A_DRAFT_ID, clinic_id: CLINIC_A_ID, person_id: PERSON_A3_ID, study_type: "pelvic", scan_date: day(0), findings: "Fake: draft findings." },
+    {
+      id: ULTRASOUND_B_ID, clinic_id: CLINIC_B_ID, person_id: PERSON_B_ID, pregnancy_id: PREGNANCY_B_ID, study_type: "obstetric", scan_date: day(-2),
+      fetus_count: 1, fetal_heart_bpm: 160, impression: "Fake: early pregnancy, normal.", status: "finalized", finalized_at: finalizedAt,
+    },
+  ], { onConflict: "id", ignoreDuplicates: true, defaultToNull: false }), "ultrasound reports");
+  check(await admin.from("ultrasound_addenda").upsert([
+    { id: ADDENDUM_A_ID, clinic_id: CLINIC_A_ID, report_id: ULTRASOUND_A_ID, note: "Fake: placenta re-checked, clear of the os." },
+    { id: ADDENDUM_B_ID, clinic_id: CLINIC_B_ID, report_id: ULTRASOUND_B_ID, note: "Fake: addendum in clinic B." },
+  ], { onConflict: "id", ignoreDuplicates: true, defaultToNull: false }), "ultrasound addenda");
+  console.log("  ✓ ultrasound reports (finalized, draft) and addenda");
+
+  console.log("Done. Fake accounts sign in with an emailed code; *.test mail is kept in dev_mail_outbox (never sent).");
 }
 
 main().catch((err) => {

@@ -12,6 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   CLINIC_A_ID, CLINIC_B_ID, FAMILY_A_ID, FAMILY_B_ID, PERSON_A3_ID, PERSON_A_HUSBAND_ID, PERSON_A_ID, PERSON_B_ID,
   PREGNANCY_A_ID, PREGNANCY_B_ID, APPOINTMENT_A_ID, BABY_A_ID, INVOICE_A_ID, INVOICE_B_ID, PRODUCT_A_IDS, PRODUCT_B_ID,
+  ULTRASOUND_A_ID, ULTRASOUND_B_ID,
 } from "../../scripts/lib/fixtures";
 import { anonClient, RLS_DENIED, service, signIn, type SignedIn } from "../helpers/supabase";
 
@@ -19,12 +20,13 @@ const CLINIC_TABLES = [
   "staff", "audit_log", "families", "persons", "relationships", "medical_history", "consents", "pregnancies",
   "visits", "reports", "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders",
   "packages", "invoices", "savings_plans", "payments", "referral_commissions", "products", "stock_batches", "sales", "sale_items",
+  "ultrasound_reports", "ultrasound_addenda",
 ] as const; // carry clinic_id; no platform-admin policy
 const PLATFORM_TABLES = ["clinics", "subscriptions", "platform_admins", "platform_audit_log"] as const;
 const ALL_TABLES = [...CLINIC_TABLES, ...PLATFORM_TABLES];
 
 type Users = Record<
-  "superAdmin" | "superAdminAal1" | "adminA" | "adminAAal1" | "doctorA" | "receptionA" | "nurseA" | "dispenserA" | "adminB" | "doctorB" | "receptionB",
+  "superAdmin" | "superAdminAal1" | "adminA" | "adminAAal1" | "doctorA" | "receptionA" | "nurseA" | "dispenserA" | "sonographerA" | "pharmacistA" | "cashierA" | "assistantA" | "adminB" | "doctorB" | "receptionB",
   SignedIn
 >;
 let u: Users;
@@ -41,6 +43,10 @@ beforeAll(async () => {
     receptionA: await signIn("reception.a@mamacare.test"),
     nurseA: await signIn("nurse.a@mamacare.test"),
     dispenserA: await signIn("dispenser.a@mamacare.test"),
+    sonographerA: await signIn("sonographer.a@mamacare.test"),
+    pharmacistA: await signIn("pharmacist.a@mamacare.test"),
+    cashierA: await signIn("cashier.a@mamacare.test"),
+    assistantA: await signIn("assistant.a@mamacare.test"),
     adminB: await signIn("admin.b@mamacare.test", { mfa: true }),
     doctorB: await signIn("doctor.b@mamacare.test"),
     receptionB: await signIn("reception.b@mamacare.test"),
@@ -56,6 +62,7 @@ async function snapshot(clinicId: string) {
   const more = [
     "visits", "reports", "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders",
     "packages", "invoices", "savings_plans", "payments", "referral_commissions", "products", "stock_batches", "sales", "sale_items",
+    "ultrasound_reports", "ultrasound_addenda",
   ];
   const extra = await Promise.all(more.map((t) => service.from(t).select("*").eq("clinic_id", clinicId).order("id")));
   const [clinic, sub, staff, audit, admins, families, persons, rels, history, consents, pregs] = await Promise.all([
@@ -189,6 +196,12 @@ function insertInto(client: SupabaseClient, table: string, clinicId: string, act
         clinic_id: clinicId, sale_id: crypto.randomUUID(), product_id: clinicId === CLINIC_A_ID ? PRODUCT_A_IDS[0] : PRODUCT_B_ID,
         batch_id: crypto.randomUUID(), qty: 1, unit_price: 1,
       });
+    case "ultrasound_reports":
+      return client.from("ultrasound_reports").insert({ clinic_id: clinicId, person_id: personOf(clinicId), impression: "Forged" });
+    case "ultrasound_addenda":
+      return client.from("ultrasound_addenda").insert({
+        clinic_id: clinicId, report_id: clinicId === CLINIC_A_ID ? ULTRASOUND_A_ID : ULTRASOUND_B_ID, note: "Forged addendum",
+      });
     case "platform_admins":
       return client.from("platform_admins").insert({ user_id: actorId });
     case "platform_audit_log":
@@ -226,6 +239,8 @@ const UPDATE_VALUES: Record<string, Record<string, unknown>> = {
   stock_batches: { qty_left: 0, adjust_reason: "Hacked" },
   sales: { customer_name: "Hacked" },
   sale_items: { qty: 99 },
+  ultrasound_reports: { findings: "Hacked" },
+  ultrasound_addenda: { note: "Hacked" },
   platform_admins: { created_at: new Date(0).toISOString() },
   platform_audit_log: { action: "tampered" },
 };
@@ -258,6 +273,10 @@ const ATTACKS = [
   { attacker: "receptionA", own: CLINIC_A_ID, target: CLINIC_B_ID },
   { attacker: "nurseA", own: CLINIC_A_ID, target: CLINIC_B_ID },
   { attacker: "dispenserA", own: CLINIC_A_ID, target: CLINIC_B_ID },
+  { attacker: "sonographerA", own: CLINIC_A_ID, target: CLINIC_B_ID },
+  { attacker: "pharmacistA", own: CLINIC_A_ID, target: CLINIC_B_ID },
+  { attacker: "cashierA", own: CLINIC_A_ID, target: CLINIC_B_ID },
+  { attacker: "assistantA", own: CLINIC_A_ID, target: CLINIC_B_ID },
   { attacker: "adminB", own: CLINIC_B_ID, target: CLINIC_A_ID },
   { attacker: "doctorB", own: CLINIC_B_ID, target: CLINIC_A_ID },
   { attacker: "receptionB", own: CLINIC_B_ID, target: CLINIC_A_ID },
@@ -1132,5 +1151,120 @@ describe("reports", () => {
     const disp = totals((await u.dispenserA.client.rpc("report_income", { p_from: from, p_to: today })).data);
     expect(disp.billing).toBe(0);
     expect((await anonClient().rpc("report_income", { p_from: from, p_to: today })).error).not.toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Ultrasound reports and the new roles (sonographer, pharmacist, cashier, assistant)
+// ---------------------------------------------------------------------------
+describe("ultrasound reports: roles, lock and addenda", () => {
+  const created: string[] = [];
+  const newDraft = async (who: keyof Users) => {
+    const r = await u[who].client.from("ultrasound_reports")
+      .insert({ person_id: PERSON_A_ID, study_type: "obstetric", findings: "Fake test findings" }).select("id, status, report_no").single();
+    if (r.data) created.push(r.data.id);
+    return r;
+  };
+
+  it("doctor, sonographer, assistant and Clinic Admin (aal2) can enter a draft; it is always a draft", async () => {
+    for (const who of ["doctorA", "sonographerA", "assistantA", "adminA"] as const) {
+      const forged = await u[who].client.from("ultrasound_reports")
+        .insert({ person_id: PERSON_A_ID, impression: "x", status: "finalized", finalized_at: new Date().toISOString() }).select("id, status, finalized_at").single();
+      expect(forged.error, who).toBeNull();
+      created.push(forged.data!.id);
+      expect(forged.data).toMatchObject({ status: "draft", finalized_at: null });
+    }
+  });
+
+  it("nurse reads reports but cannot write; reception, cashier, pharmacist, dispenser and aal1 admin see nothing", async () => {
+    expect((await u.nurseA.client.from("ultrasound_reports").select("id").eq("id", ULTRASOUND_A_ID)).data).toHaveLength(1);
+    expect((await newDraft("nurseA")).error?.code).toBe(RLS_DENIED);
+    const upd = await u.nurseA.client.from("ultrasound_reports").update({ findings: "Hacked" }).eq("clinic_id", CLINIC_A_ID).select();
+    expect(upd.error === null ? upd.data : []).toHaveLength(0);
+    for (const who of ["receptionA", "cashierA", "pharmacistA", "dispenserA", "adminAAal1"] as const) {
+      for (const t of ["ultrasound_reports", "ultrasound_addenda"]) {
+        expect((await u[who].client.from(t).select("id")).data ?? [], `${who} ${t}`).toHaveLength(0);
+      }
+      expect((await newDraft(who)).error?.code, who).toBe(RLS_DENIED);
+    }
+  });
+
+  it("an assistant cannot finalize; a sonographer can, and the impression is required", async () => {
+    const { data: d } = await newDraft("assistantA");
+    const byAssistant = await u.assistantA.client.from("ultrasound_reports").update({ status: "finalized", impression: "Fine" }).eq("id", d!.id).select();
+    expect(byAssistant.error?.code).toBe(RLS_DENIED);
+    const noImpression = await u.sonographerA.client.from("ultrasound_reports").update({ status: "finalized" }).eq("id", d!.id).select();
+    expect(noImpression.error?.code).toBe("23514");
+    const ok = await u.sonographerA.client.from("ultrasound_reports").update({ status: "finalized", impression: "Fake: normal" }).eq("id", d!.id).select("status, finalized_by").single();
+    expect(ok.data).toMatchObject({ status: "finalized", finalized_by: u.sonographerA.userId });
+  });
+
+  it("a finalized report is locked: no edits, no going back to draft, no delete", async () => {
+    const c = u.doctorA.client;
+    expect((await c.from("ultrasound_reports").update({ impression: "Changed" }).eq("id", ULTRASOUND_A_ID).select()).error?.code).toBe("23514");
+    expect((await c.from("ultrasound_reports").update({ status: "draft" }).eq("id", ULTRASOUND_A_ID).select()).error?.code).toBe("23514");
+    const del = await u.adminA.client.from("ultrasound_reports").delete().eq("id", ULTRASOUND_A_ID).select();
+    expect(del.error === null ? del.data : []).toHaveLength(0);
+    // Even the secret key cannot rewrite a finalized report.
+    expect((await service.from("ultrasound_reports").update({ impression: "Changed" }).eq("id", ULTRASOUND_A_ID)).error?.code).toBe("23514");
+  });
+
+  it("a draft cannot be shared; sharing a finalized report marks it delivered", async () => {
+    const { data: d } = await newDraft("doctorA");
+    const early = await u.doctorA.client.from("ultrasound_reports")
+      .update({ status: "delivered", share_token_hash: "a".repeat(64), share_expires_at: new Date(Date.now() + 86_400_000).toISOString() }).eq("id", d!.id).select();
+    expect(early.error?.code).toBe("23514");
+    await u.doctorA.client.from("ultrasound_reports").update({ status: "finalized", impression: "Fake: ok" }).eq("id", d!.id);
+    const hash = crypto.randomUUID().replace(/-/g, "").padEnd(64, "0");
+    const shared = await u.doctorA.client.from("ultrasound_reports")
+      .update({ status: "delivered", share_token_hash: hash, share_expires_at: new Date(Date.now() + 86_400_000).toISOString() }).eq("id", d!.id)
+      .select("status, delivered_at").single();
+    expect(shared.data?.status).toBe("delivered");
+    expect(shared.data?.delivered_at).not.toBeNull();
+  });
+
+  it("addenda: only on finalized reports, author stamped, never edited or removed", async () => {
+    const { data: d } = await newDraft("doctorA");
+    expect((await u.doctorA.client.from("ultrasound_addenda").insert({ report_id: d!.id, note: "Too early" })).error?.code).toBe("23514");
+    const add = await u.assistantA.client.from("ultrasound_addenda")
+      .insert({ report_id: ULTRASOUND_A_ID, note: "Fake test addendum", created_by: u.doctorA.userId }).select("id, created_by").single();
+    expect(add.error).toBeNull();
+    expect(add.data!.created_by).toBe(u.assistantA.userId);
+    expect((await u.adminA.client.from("ultrasound_addenda").update({ note: "Hacked" }).eq("id", add.data!.id).select()).data ?? []).toHaveLength(0);
+    expect((await service.from("ultrasound_addenda").update({ note: "Hacked" }).eq("id", add.data!.id)).error?.code).toBe(RLS_DENIED);
+    expect((await service.from("ultrasound_addenda").delete().eq("id", add.data!.id)).error?.code).toBe(RLS_DENIED);
+  });
+
+  it("a report cannot point at another clinic's patient or pregnancy", async () => {
+    const r1 = await u.doctorA.client.from("ultrasound_reports").insert({ person_id: PERSON_B_ID }).select();
+    expect(["23503", RLS_DENIED]).toContain(r1.error?.code);
+    const r2 = await u.doctorA.client.from("ultrasound_reports").insert({ person_id: PERSON_A_ID, pregnancy_id: PREGNANCY_B_ID }).select();
+    expect(["23503", RLS_DENIED]).toContain(r2.error?.code);
+  });
+
+  it("new roles get only their own area", async () => {
+    // Cashier: billing yes (Pro clinic), clinical no.
+    expect((await u.cashierA.client.from("invoices").select("id")).data!.length).toBeGreaterThan(0);
+    expect((await u.cashierA.client.from("pregnancies").select("id")).data ?? []).toHaveLength(0);
+    expect((await u.cashierA.client.from("products").select("id")).data ?? []).toHaveLength(0);
+    // Pharmacist: dispensary yes, billing and clinical no.
+    expect((await u.pharmacistA.client.from("products").select("id")).data!.length).toBeGreaterThan(0);
+    expect((await u.pharmacistA.client.from("invoices").select("id")).data ?? []).toHaveLength(0);
+    expect((await u.pharmacistA.client.from("pregnancies").select("id")).data ?? []).toHaveLength(0);
+    // Sonographer and assistant: clinical yes, dispensary no.
+    for (const who of ["sonographerA", "assistantA"] as const) {
+      expect((await u[who].client.from("pregnancies").select("id")).data!.length, who).toBeGreaterThan(0);
+      expect((await u[who].client.from("products").select("id")).data ?? [], who).toHaveLength(0);
+    }
+    // None of them can manage staff.
+    for (const who of ["sonographerA", "pharmacistA", "cashierA", "assistantA"] as const) {
+      const r = await u[who].client.from("staff").update({ role: "clinic_admin" }).eq("user_id", u[who].userId).select();
+      expect(r.error === null ? r.data : [], who).toHaveLength(0);
+    }
+  });
+
+  afterAll(async () => {
+    // Clean up the test's own reports (secret key, clinic A only). None of them has an addendum.
+    if (created.length) await service.from("ultrasound_reports").delete().in("id", created).eq("clinic_id", CLINIC_A_ID);
   });
 });

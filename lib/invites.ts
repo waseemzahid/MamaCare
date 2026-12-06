@@ -21,7 +21,7 @@ export type InviteResult =
   | { ok: true; userId: string; link: string; createdUser: boolean }
   | { ok: false; error: string };
 
-async function siteOrigin(): Promise<string> {
+export async function siteOrigin(): Promise<string> {
   const configured = process.env.NEXT_PUBLIC_SITE_URL;
   if (configured) return configured.replace(/\/$/, "");
   const h = await headers();
