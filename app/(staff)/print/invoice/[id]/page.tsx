@@ -7,6 +7,9 @@ import { formatDate } from "@/lib/labels";
 import { patientNo } from "@/lib/patients";
 import { pkToday } from "@/lib/pregnancy";
 import { createClient } from "@/lib/supabase/server";
+import { ThermalPrint } from "@/components/print/thermal-print";
+import { formatPkPhone } from "@/lib/validation/pk";
+
 
 export const metadata = { title: "Invoice" };
 
@@ -28,8 +31,21 @@ async function InvoicePrint({ params }: Props) {
   if (!inv) notFound();
   const p = Array.isArray(inv.persons) ? inv.persons[0] : inv.persons;
   const plan = instalmentRows(asInstalments(inv.instalments), inv.paid, pkToday());
+  const thermal = {
+    title: clinic?.name ?? ctx.clinic.name, subtitle: [clinic?.city, clinic?.phone ? formatPkPhone(clinic.phone) : null].filter(Boolean) as string[],
+    heading: "INVOICE", void: inv.status === "cancelled",
+    meta: [{ left: "Invoice no.", right: String(inv.invoice_no) }, { left: "Date", right: formatDate(inv.issued_on) }, { left: "Patient", right: p ? patientNo(p.patient_no) : "" }, { left: p?.full_name ?? "" }],
+    items: asItems(inv.items).map((it) => ({ name: it.name, qty: it.qty, price: formatRs(it.unit_price), amount: formatRs(it.qty * it.unit_price) })),
+    totals: [
+      ...(inv.discount > 0 ? [{ left: "Discount", right: `- ${formatRs(inv.discount)}` }] : []),
+      { left: "TOTAL", right: formatRs(inv.total), bold: true },
+      { left: "Paid", right: formatRs(inv.paid) },
+      { left: "BALANCE", right: formatRs(inv.total - inv.paid), bold: true },
+    ],
+    footer: ["Thank you."], qr: `INV-${inv.invoice_no}`,
+  };
   return (
-    <PrintSheet clinic={clinic} title={inv.status === "cancelled" ? "Invoice (cancelled)" : "Invoice"}>
+    <PrintSheet clinic={clinic} title={inv.status === "cancelled" ? "Invoice (cancelled)" : "Invoice"} toolbar={<ThermalPrint doc={thermal} />}>
       <section className="grid grid-cols-2 gap-3 border-b border-border py-4 text-sm sm:grid-cols-4">
         <PrintField label="Invoice no."><span className="font-mono">{inv.invoice_no}</span></PrintField>
         <PrintField label="Date">{formatDate(inv.issued_on)}</PrintField>

@@ -175,3 +175,21 @@
 [dir="rtl"] :is(p, span, li, td, th, a, label, h1, h2, h3, button) {
   unicode-bidi: plaintext;
 }
+
+/* Narrow thermal receipt via the browser print dialog (ThermalPrint "Browser print"). */
+@page thermal {
+  size: 80mm auto;
+  margin: 2mm;
+}
+@media print {
+  html.thermal-mode body > *:not(.thermal-receipt) { display: none !important; }
+  html.thermal-mode .thermal-receipt {
+    display: block !important;
+    page: thermal;
+    margin: 0;
+    font: 11px/1.25 ui-monospace, "Courier New", monospace;
+    color: #000;
+    white-space: pre;
+    direction: ltr;
+  }
+}

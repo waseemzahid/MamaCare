@@ -4,16 +4,18 @@ import { formatPkPhone } from "@/lib/validation/pk";
 
 /** Clean printable page with the clinic letterhead. Uses the browser's Print / Save as PDF. */
 export function PrintSheet({
-  clinic, title, children, footer,
+  clinic, title, children, footer, toolbar,
 }: {
   clinic: { name: string; city: string | null; phone: string | null } | null;
   title: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  /** Extra controls above the sheet (e.g. thermal printing); hidden when printing. */
+  toolbar?: React.ReactNode;
 }) {
   return (
     <main className="min-h-screen bg-cream py-8 print:bg-white print:py-0">
-      <div className="mx-auto mb-4 flex max-w-2xl justify-end gap-2 px-4 print:hidden"><PrintButton /></div>
+      <div className="mx-auto mb-4 flex max-w-2xl flex-wrap items-center justify-end gap-2 px-4 print:hidden">{toolbar}<PrintButton /></div>
       <article className="mx-auto max-w-2xl bg-white p-10 shadow-sm ring-1 ring-border print:max-w-none print:p-0 print:shadow-none print:ring-0">
         <header className="flex items-start justify-between border-b-2 border-plum pb-4">
           <div>

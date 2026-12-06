@@ -6,6 +6,9 @@ import { formatRs, PAYMENT_METHOD_LABEL } from "@/lib/billing";
 import { formatDate } from "@/lib/labels";
 import { patientNo } from "@/lib/patients";
 import { createClient } from "@/lib/supabase/server";
+import { ThermalPrint } from "@/components/print/thermal-print";
+import { formatPkPhone } from "@/lib/validation/pk";
+
 
 export const metadata = { title: "Receipt" };
 
@@ -33,8 +36,23 @@ async function ReceiptPrint({ params }: Props) {
   const p = Array.isArray(pay.persons) ? pay.persons[0] : pay.persons;
   const inv = Array.isArray(pay.invoices) ? pay.invoices[0] : pay.invoices;
   const forWhat = pay.method === "savings" ? `Invoice #${inv?.invoice_no} (paid from delivery savings)` : pay.invoice_id ? `Invoice #${inv?.invoice_no}` : "Delivery savings plan deposit";
+  const thermal = {
+    title: clinic?.name ?? ctx.clinic.name, subtitle: [clinic?.city, clinic?.phone ? formatPkPhone(clinic.phone) : null].filter(Boolean) as string[],
+    heading: "PAYMENT RECEIPT", void: Boolean(pay.voided),
+    meta: [
+      { left: "Receipt no.", right: String(pay.receipt_no) }, { left: "Date", right: formatDate(pay.paid_on) },
+      { left: "Patient", right: p ? patientNo(p.patient_no) : "" }, { left: p?.full_name ?? "" }, { left: `For: ${forWhat}` },
+    ],
+    totals: [
+      { left: "AMOUNT", right: formatRs(pay.amount), bold: true },
+      { left: "Paid by", right: `${PAYMENT_METHOD_LABEL[pay.method]}${pay.reference ? ` ${pay.reference}` : ""}` },
+      ...(inv && pay.invoice_id ? [{ left: "Balance now", right: formatRs(inv.total - inv.paid) }] : []),
+      { left: "Received by", right: staff?.name ?? "-" },
+    ],
+    footer: ["Thank you. Please keep this receipt."], qr: String(pay.receipt_no),
+  };
   return (
-    <PrintSheet clinic={clinic} title={pay.voided ? "Receipt (VOID)" : "Payment receipt"}>
+    <PrintSheet clinic={clinic} title={pay.voided ? "Receipt (VOID)" : "Payment receipt"} toolbar={<ThermalPrint doc={thermal} />}>
       <section className="grid grid-cols-2 gap-3 border-b border-border py-4 text-sm sm:grid-cols-4">
         <PrintField label="Receipt no."><span className="font-mono">{pay.receipt_no}</span></PrintField>
         <PrintField label="Date">{formatDate(pay.paid_on)}</PrintField>
