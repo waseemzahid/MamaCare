@@ -15,6 +15,8 @@ export default defineConfig({
     // One file at a time: tests share seeded accounts.
     fileParallelism: false,
     testTimeout: 60_000,
+    // Never forward test-account codes to a real inbox during tests.
+    env: { DEV_MAIL_FORWARD_TO: "" },
     hookTimeout: 180_000,
   },
 });

@@ -16,7 +16,7 @@ Login codes and password-reset codes are sent with [Resend](https://resend.com) 
    - optional: `LOGIN_CODE_TTL_MINUTES` (5–10), `LOGIN_CODE_FOR_ALL_ROLES` (`true`), `ALLOW_TRUSTED_DEVICES` (`true`)
 5. Redeploy. Sign in once and check the code arrives (look in spam the first time and mark it "not spam").
 
-Test accounts end in `.test`. Their mail is never sent; it is kept in the `dev_mail_outbox` table for the automated tests.
+Test accounts end in `.test`. Their mail is never delivered to them; it is kept in the `dev_mail_outbox` table for the automated tests. On the test project, set `DEV_MAIL_FORWARD_TO` (now the Resend account owner, waseemzahid64@gmail.com) to also get a copy of every test-account code in that inbox; the subject names the account, e.g. `[admin.a@mamacare.test] Your login code`. Never set it on the production project.
 
 Without `RESEND_API_KEY` in production, sign-in for real addresses fails with "We could not send the email". The super admin can still get in with `npm run recover:admin -- <email>` from the founder's computer.
 

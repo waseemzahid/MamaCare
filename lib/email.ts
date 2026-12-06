@@ -5,8 +5,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 /**
  * Transactional email (login codes, password reset).
  *
- * - Reserved *.test addresses (fake seed accounts) are NEVER sent anywhere: the
+ * - Reserved *.test addresses (fake seed accounts) are never delivered: the
  *   message is stored in dev_mail_outbox so the test project stays usable.
+ *   If DEV_MAIL_FORWARD_TO is set (test project only), a copy is also sent to
+ *   that one address, with the test account named in the subject.
  * - Everything else goes through Resend's REST API (RESEND_API_KEY, EMAIL_FROM,
  *   optional EMAIL_REPLY_TO). EMAIL_FROM must use a domain verified in Resend
  *   (or onboarding@resend.dev, which only delivers to the Resend account owner).
@@ -25,9 +27,17 @@ export async function sendEmail(mail: Email): Promise<void> {
       .from("dev_mail_outbox")
       .insert({ to_email: mail.to.toLowerCase(), subject: mail.subject, body: mail.text });
     if (error) throw new Error("Could not store the test email.");
+    const forward = process.env.DEV_MAIL_FORWARD_TO?.trim();
+    if (forward && !isReservedTestAddress(forward)) {
+      // Best effort: the code is already in dev_mail_outbox.
+      await deliver({ ...mail, to: forward, subject: `[${mail.to}] ${mail.subject}` }).catch(() => {});
+    }
     return;
   }
+  await deliver(mail);
+}
 
+async function deliver(mail: Email): Promise<void> {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   if (!key || !from) {
