@@ -6,7 +6,7 @@ import { Panel } from "@/components/app/panel";
 import { StatCard } from "@/components/app/stat-card";
 import { StatusChip } from "@/components/app/status-chip";
 import { requireStaff } from "@/lib/auth/dal";
-import { BILLING_ROLES, clinicHasPro, DISPENSARY_ROLES, isClinical } from "@/lib/auth/guards";
+import { BILLING_ROLES, clinicHasPro, DISPENSARY_ROLES, isClinical, PATIENT_ROLES } from "@/lib/auth/guards";
 import { asInstalments, formatRs, instalmentRows } from "@/lib/billing";
 import { loadStockAlerts } from "@/lib/stock-alerts";
 import { formatDate } from "@/lib/labels";
@@ -44,6 +44,26 @@ const ROLE_FOCUS: Record<StaffRole, { title: string; text: string; week: number 
     { title: "Stock alerts", text: "Low-stock and near-expiry batches.", week: 10 },
     { title: "Batches", text: "Track every batch and its expiry date.", week: 10 },
   ],
+  pharmacist: [
+    { title: "Medicine sales", text: "Receipts and sales from the dispensary.", week: 10 },
+    { title: "Thermal receipts", text: "Print 80 mm receipts straight to the counter printer.", week: 12 },
+    { title: "Stock alerts", text: "Low-stock and near-expiry batches.", week: 10 },
+  ],
+  sonographer: [
+    { title: "Ultrasound reports", text: "Fill the report, finalize it and share it with the patient.", week: 12 },
+    { title: "Pregnancy dashboard", text: "Gestational age and due dates for every mother.", week: 4 },
+    { title: "WhatsApp delivery", text: "Reports sent to the patient automatically.", week: 13 },
+  ],
+  assistant: [
+    { title: "Ultrasound details", text: "Enter the scan findings for the doctor to finalize.", week: 12 },
+    { title: "Vitals", text: "Record BP, weight, Hb and fetal heart rate.", week: 5 },
+    { title: "Vaccinations due", text: "EPI schedule for every child, mark given in one tap.", week: 7 },
+  ],
+  cashier: [
+    { title: "Billing", text: "Advances, invoices, instalments and savings plans with receipts.", week: 9 },
+    { title: "Thermal receipts", text: "Print 80 mm receipts straight to the counter printer.", week: 12 },
+    { title: "Urdu screens", text: "The whole app in Urdu as well as English.", week: 11 },
+  ],
 };
 
 export default function TodayPage() {
@@ -58,7 +78,7 @@ async function Today() {
   const ctx = await requireStaff();
   const supabase = await createClient();
   const { count: teamCount } = await supabase.from("staff").select("id", { count: "exact", head: true });
-  const canSeePatients = ctx.staff.role !== "dispenser";
+  const canSeePatients = PATIENT_ROLES.includes(ctx.staff.role);
   const clinical = isClinical(ctx);
   const todayIso = pkToday();
   const [{ count: waitingCount }, { count: bookedToday }, { count: remindersPending }, { count: vaccinesWeek }] = canSeePatients
@@ -135,24 +155,13 @@ async function Today() {
             : <StatCard label="Today’s queue" value={bookedToday ?? "–"} hint={`${waitingCount ?? 0} waiting now`} tone="teal" icon={<CalendarDays className="size-4" />} />
         )}
         <StatCard
-          label="2-step login"
+          label="Email login code"
           value={t(ctx.aal === "aal2" ? "On" : "Off")}
-          hint={ctx.aal === "aal2" ? "Your account is protected" : "Recommended for every account"}
+          hint={ctx.aal === "aal2" ? "This sign-in was confirmed by email" : "Not required for your role"}
           tone={ctx.aal === "aal2" ? "teal" : "amber"}
           icon={ctx.aal === "aal2" ? <ShieldCheck className="size-4" /> : <ShieldAlert className="size-4" />}
         />
       </div>
-
-      {ctx.aal !== "aal2" && (
-        <div className="flex flex-col gap-3 rounded-2xl bg-amber-soft px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-amber-ink">
-            <span className="font-semibold">{t("Protect patient records.")}</span> {t("Turn on 2-step login with any authenticator app. It takes a minute.")}
-          </p>
-          <Link href="/mfa" className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-ink hover:underline">
-            {t("Turn it on")} <ArrowRight className="size-4" />
-          </Link>
-        </div>
-      )}
 
       {canSeePatients && (
         <div className="grid gap-3 sm:grid-cols-3">
@@ -223,8 +232,8 @@ async function Today() {
         <div className="grid gap-4 md:grid-cols-3">
           {ROLE_FOCUS[ctx.staff.role].map((item) => (
             <div key={item.title} className="flex flex-col gap-2 rounded-xl bg-cream p-4 ring-1 ring-border">
-              <StatusChip tone={item.week <= 11 ? "success" : "neutral"}>
-                {item.week <= 11 ? "Live now" : `Week ${item.week}`}
+              <StatusChip tone={item.week <= 12 ? "success" : "neutral"}>
+                {item.week <= 12 ? "Live now" : `Week ${item.week}`}
               </StatusChip>
               <p className="font-display text-lg font-semibold text-plum">{t(item.title)}</p>
               <p className="text-sm text-muted-foreground">{t(item.text)}</p>

@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 
-const PUBLIC_PATHS = ["/", "/login", "/admin/login", "/suspended", "/auth/signout", "/auth/confirm"];
+const PUBLIC_PATHS = ["/", "/login", "/admin/login", "/suspended", "/auth/signout", "/auth/confirm", "/forgot-password", "/reset-password"];
 
 export async function proxy(request: NextRequest) {
   const { response, claims } = await updateSession(request);
   const { pathname } = request.nextUrl;
 
-  if (!claims && !PUBLIC_PATHS.includes(pathname)) {
+  // /r/<token>: patient report links (no sign-in; the token is the key).
+  if (!claims && !PUBLIC_PATHS.includes(pathname) && !pathname.startsWith("/r/")) {
     const url = request.nextUrl.clone();
     url.pathname = pathname.startsWith("/admin") ? "/admin/login" : "/login";
     url.search = "";

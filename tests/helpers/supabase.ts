@@ -1,8 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { env } from "../../scripts/lib/env";
-import { SEED_SECRETS_FILE } from "../../scripts/lib/fixtures";
-import { totp } from "../../scripts/lib/totp";
 
 export const url = env("NEXT_PUBLIC_SUPABASE_URL");
 const publishableKey = env("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
@@ -21,41 +18,29 @@ export function anonClient(): SupabaseClient {
  */
 export const service = createClient(url, env("SUPABASE_SECRET_KEY"), noPersist);
 
-function seedSecrets(): Record<string, string> {
-  if (!existsSync(SEED_SECRETS_FILE)) throw new Error("Run `npm run seed` first");
-  return JSON.parse(readFileSync(SEED_SECRETS_FILE, "utf8"));
+export type SignedIn = { client: SupabaseClient; userId: string; email: string; sessionId: string };
+
+function sessionIdOf(accessToken: string): string {
+  return JSON.parse(Buffer.from(accessToken.split(".")[1], "base64url").toString("utf8")).session_id;
 }
 
-export type SignedIn = { client: SupabaseClient; userId: string; email: string };
-
-/** Signs a seeded user in. With mfa: true, also completes TOTP (session becomes aal2). */
+/**
+ * Signs a seeded user in with email + password. With mfa: true the session is
+ * also marked as having passed the emailed login code, exactly as the app does
+ * after a correct code (the code flow itself is tested in login-code.test.ts).
+ */
 export async function signIn(email: string, opts: { mfa?: boolean } = {}): Promise<SignedIn> {
   const client = anonClient();
   const { data, error } = await client.auth.signInWithPassword({ email, password });
-  if (error || !data.user) throw new Error(`sign in ${email}: ${error?.message}`);
-
+  if (error || !data.user || !data.session) throw new Error(`sign in ${email}: ${error?.message}`);
+  const sessionId = sessionIdOf(data.session.access_token);
   if (opts.mfa) {
-    const secret = seedSecrets()[email];
-    if (!secret) throw new Error(`No TOTP secret for ${email}; run npm run seed`);
-    const factors = await client.auth.mfa.listFactors();
-    const factor = factors.data?.totp[0];
-    if (!factor) throw new Error(`No verified TOTP factor for ${email}`);
-
-    for (let attempt = 0; ; attempt++) {
-      const { error: verifyError } = await client.auth.mfa.challengeAndVerify({
-        factorId: factor.id,
-        code: totp(secret),
-      });
-      if (!verifyError) break;
-      if (attempt >= 1) throw new Error(`TOTP verify ${email}: ${verifyError.message}`);
-      // Code may already have been used in this 30 s window: wait for the next one.
-      await new Promise((r) => setTimeout(r, 30_500 - (Date.now() % 30_000)));
-    }
-    const aal = await client.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal.data?.currentLevel !== "aal2") throw new Error(`${email} did not reach aal2`);
+    const { error: vErr } = await service.from("verified_sessions").insert({ session_id: sessionId, user_id: data.user.id, method: "email_code" });
+    if (vErr) throw new Error(`verify session ${email}: ${vErr.message}`);
+    const { data: ok } = await client.rpc("my_session_verified");
+    if (ok !== true) throw new Error(`${email} session not verified`);
   }
-
-  return { client, userId: data.user.id, email };
+  return { client, userId: data.user.id, email, sessionId };
 }
 
 /** Postgres "insufficient privilege" / RLS violation. */

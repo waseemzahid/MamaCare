@@ -31,7 +31,7 @@ export function InviteStaffForm({ clinicName }: { clinicName: string }) {
       <Field label="Full name" name="name" required placeholder="Dr. Hina Raza" error={e.name} />
       <Field label="Email" name="email" type="email" required placeholder="hina@example.com" error={e.email} />
       <SelectField label="Role" name="role" options={ROLE_OPTIONS} defaultValue="receptionist" error={e.role}
-        hint="Clinic Admins must use 2-step login." />
+        hint="Each sign-in is confirmed with a code sent to their email." />
       <Button type="submit" disabled={pending} className="h-11 rounded-full text-base">
         <UserPlus className="size-4" /> {pending ? "Creating invite…" : "Create invite link"}
       </Button>

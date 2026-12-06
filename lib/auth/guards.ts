@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireStaff, type StaffContext } from "./dal";
 import type { StaffRole } from "./roles";
 
-/** Clinic Admin with 2-step login, or redirect home. */
+/** Clinic Admin whose sign-in passed the emailed code, or redirect. */
 export async function requireClinicAdmin(): Promise<StaffContext> {
   const ctx = await requireStaff();
   if (ctx.staff.role !== "clinic_admin") redirect("/dashboard");
@@ -14,7 +14,7 @@ export async function requireClinicAdmin(): Promise<StaffContext> {
   return ctx;
 }
 
-export const PATIENT_ROLES: StaffRole[] = ["clinic_admin", "doctor", "receptionist", "nurse"];
+export const PATIENT_ROLES: StaffRole[] = ["clinic_admin", "doctor", "receptionist", "nurse", "sonographer", "assistant", "cashier"];
 
 export async function requirePatientAccess(): Promise<StaffContext> {
   const ctx = await requireStaff();
@@ -23,7 +23,7 @@ export async function requirePatientAccess(): Promise<StaffContext> {
 }
 
 /** Clinical records (medical history, pregnancies): Clinic Admin (aal2), doctor, nurse. */
-export const CLINICAL_ROLES: StaffRole[] = ["clinic_admin", "doctor", "nurse"];
+export const CLINICAL_ROLES: StaffRole[] = ["clinic_admin", "doctor", "nurse", "sonographer", "assistant"];
 
 export function isClinical(ctx: StaffContext): boolean {
   return CLINICAL_ROLES.includes(ctx.staff.role) && (ctx.staff.role !== "clinic_admin" || ctx.aal === "aal2");
@@ -37,7 +37,7 @@ export async function requireClinicalAccess(): Promise<StaffContext> {
 }
 
 /** Billing (Week 9): receptionist and Clinic Admin (aal2). The plan is checked separately (clinicHasPro). */
-export const BILLING_ROLES: StaffRole[] = ["clinic_admin", "receptionist"];
+export const BILLING_ROLES: StaffRole[] = ["clinic_admin", "receptionist", "cashier"];
 
 export async function requireBilling(): Promise<StaffContext> {
   const ctx = await requireStaff();
@@ -47,7 +47,7 @@ export async function requireBilling(): Promise<StaffContext> {
 }
 
 /** Dispensary (Week 10): dispenser and Clinic Admin (aal2). */
-export const DISPENSARY_ROLES: StaffRole[] = ["clinic_admin", "dispenser"];
+export const DISPENSARY_ROLES: StaffRole[] = ["clinic_admin", "dispenser", "pharmacist"];
 
 export async function requireDispensary(): Promise<StaffContext> {
   const ctx = await requireStaff();
@@ -74,5 +74,15 @@ export async function requireReports(): Promise<StaffContext> {
   const ctx = await requireStaff();
   if (!REPORT_ROLES.includes(ctx.staff.role)) redirect("/dashboard");
   if (ctx.staff.role === "clinic_admin" && ctx.aal !== "aal2") redirect("/mfa");
+  return ctx;
+}
+
+/** Ultrasound reports: entered by doctor, sonographer, assistant or Clinic Admin (aal2). Nurses read only. */
+export const ULTRASOUND_WRITE_ROLES: StaffRole[] = ["clinic_admin", "doctor", "sonographer", "assistant"];
+export const ULTRASOUND_FINALIZE_ROLES: StaffRole[] = ["clinic_admin", "doctor", "sonographer"];
+
+export async function requireUltrasoundWrite(): Promise<StaffContext> {
+  const ctx = await requireClinicalAccess();
+  if (!ULTRASOUND_WRITE_ROLES.includes(ctx.staff.role)) redirect("/dashboard/ultrasound");
   return ctx;
 }

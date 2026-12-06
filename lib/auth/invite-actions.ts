@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/actions";
+import { sessionIdOf, verifySession } from "@/lib/auth/login-code";
 
 const OTP_TYPES: EmailOtpType[] = ["invite", "magiclink", "email", "recovery"];
 
@@ -15,8 +16,11 @@ export async function acceptInvite(formData: FormData) {
 
   const supabase = await createClient();
   await supabase.auth.signOut(); // never mix with whoever was signed in on this device
-  const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
-  if (error) redirect("/login?error=invite_invalid");
+  const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+  if (error || !data.user || !data.session) redirect("/login?error=invite_invalid");
+  // The one-time link was emailed to this address, so it counts as the email code.
+  const sessionId = sessionIdOf(data.session.access_token);
+  if (sessionId) await verifySession(data.user.id, sessionId, "email_code");
   redirect("/auth/set-password");
 }
 

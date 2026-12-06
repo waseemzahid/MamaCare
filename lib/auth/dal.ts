@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isStaffRole, MFA_REQUIRED_ROLES, type StaffRole } from "./roles";
+import { isStaffRole, loginCodeRequired, type StaffRole } from "./roles";
 
 /**
  * Data Access Layer: the only place that decides who the caller is.
@@ -22,12 +22,14 @@ export type SessionClaims = {
   sub: string;
   email?: string;
   aal?: string;
+  session_id?: string;
   app_metadata?: { clinic_id?: string; role?: string };
 };
 
 export type StaffContext = {
   userId: string;
   email: string | null;
+  /** "aal2" once this session passed the emailed login code, else "aal1". */
   aal: string;
   staff: { id: string; name: string; role: StaffRole };
   clinic: { id: string; name: string; city: string; type: string };
@@ -42,11 +44,11 @@ export const getClaims = cache(async (): Promise<SessionClaims | null> => {
   return data.claims as unknown as SessionClaims;
 });
 
-/** True when the user has a verified 2-step factor but this session has not used it. */
-const needsMfaStepUp = cache(async (): Promise<boolean> => {
+/** True when this session passed the emailed login code (or a remembered device). */
+export const sessionVerified = cache(async (): Promise<boolean> => {
   const supabase = await createClient();
-  const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  return data?.nextLevel === "aal2" && data.currentLevel !== "aal2";
+  const { data } = await supabase.rpc("my_session_verified");
+  return data === true;
 });
 
 /** Reads the caller's own platform_admins row (RLS: select-self only). */
@@ -99,13 +101,13 @@ export const requireStaff = cache(async (): Promise<StaffContext> => {
   if (!clinicRel || !isStaffRole(staff.role)) redirect("/auth/signout?reason=no_access");
 
   const role = staff.role;
-  if (MFA_REQUIRED_ROLES.includes(role) && claims.aal !== "aal2") redirect("/mfa");
-  if (await needsMfaStepUp()) redirect("/mfa");
+  const verified = await sessionVerified();
+  if (loginCodeRequired(role) && !verified) redirect("/mfa");
 
   return {
     userId: claims.sub,
     email: claims.email ?? null,
-    aal: claims.aal ?? "aal1",
+    aal: verified ? "aal2" : "aal1",
     staff: { id: staff.id, name: staff.name, role },
     clinic: {
       id: clinicRel.id,
@@ -121,6 +123,6 @@ export const requirePlatformAdmin = cache(async () => {
   if (!(await isPlatformAdmin(claims.sub))) {
     redirect("/auth/signout?reason=not_admin&portal=admin");
   }
-  if (claims.aal !== "aal2") redirect("/admin/mfa");
+  if (!(await sessionVerified())) redirect("/admin/mfa");
   return { userId: claims.sub, email: claims.email ?? null };
 });

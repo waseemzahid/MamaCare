@@ -16,6 +16,8 @@ jobs:
     env:
       # FAKE accounts on a throwaway local Supabase stack inside the runner.
       SEED_USER_PASSWORD: ci-Fake-Passw0rd-123
+      # FAKE key for the throwaway stack only (login-code HMAC).
+      LOGIN_CODE_SECRET: ci-fake-login-code-secret-0123456789abcdef
     steps:
       - uses: actions/checkout@v4
 

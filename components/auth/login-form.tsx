@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { LoginState } from "@/lib/auth/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -22,6 +23,7 @@ export function LoginForm({
   const [state, formAction, pending] = useActionState(action, undefined);
   const params = useSearchParams();
   const error = state?.error ?? REDIRECT_MESSAGES[params.get("error") ?? ""];
+  const reset = params.get("reset") === "1";
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -29,6 +31,9 @@ export function LoginForm({
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
+      )}
+      {reset && !error && (
+        <p className="rounded-xl bg-teal-soft px-3 py-2 text-sm text-teal">Password changed. Sign in with your new password.</p>
       )}
       <div className="flex flex-col gap-2">
         <Label htmlFor="email">Email</Label>
@@ -41,6 +46,7 @@ export function LoginForm({
       <Button type="submit" size="lg" className="h-11 text-base" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}
       </Button>
+      <Link href="/forgot-password" className="text-center text-sm text-teal hover:underline">Forgot password?</Link>
     </form>
   );
 }

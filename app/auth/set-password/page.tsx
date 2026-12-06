@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/auth/auth-card";
 import { SetPasswordForm } from "@/components/auth/set-password-form";
-import { getClaims } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { getClaims, sessionVerified } from "@/lib/auth/dal";
 
 export const metadata = { title: "Set your password" };
 
@@ -20,10 +19,8 @@ export default function SetPasswordPage() {
 async function Gate() {
   const claims = await getClaims();
   if (!claims) redirect("/login?error=invite_invalid");
-  // If 2-step login is already set up, it must be used before changing the password.
-  const supabase = await createClient();
-  const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (data?.nextLevel === "aal2" && data.currentLevel !== "aal2") redirect("/mfa");
+  // Changing a password needs a session that passed the email code (an invite link counts).
+  if (!(await sessionVerified())) redirect("/mfa");
   return (
     <div className="flex flex-col gap-4">
       {claims.email && (

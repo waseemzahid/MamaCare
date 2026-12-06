@@ -1,27 +1,34 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/auth/auth-card";
-import { MfaForm } from "@/components/auth/mfa-form";
+import { EmailCodeForm } from "@/components/auth/email-code-form";
 import { SignOutButton } from "@/components/auth/sign-out-button";
-import { isPlatformAdmin, requireSignedIn } from "@/lib/auth/dal";
+import { codePageState } from "@/lib/auth/code-page";
+import { isPlatformAdmin, requireSignedIn, sessionVerified } from "@/lib/auth/dal";
 
-export default function StaffMfaPage() {
+export const metadata = { title: "Login code" };
+
+type Props = { searchParams: Promise<{ e?: string }> };
+
+export default function StaffCodePage(props: Props) {
   return (
-    <AuthCard title="2-step login" description="Protects patient records even if a password leaks.">
+    <AuthCard title="Check your email" description="Enter the login code we just emailed you.">
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-        <StaffMfa />
+        <StaffCode {...props} />
       </Suspense>
     </AuthCard>
   );
 }
 
-async function StaffMfa() {
+async function StaffCode({ searchParams }: Props) {
   const claims = await requireSignedIn("staff");
   if (await isPlatformAdmin(claims.sub)) redirect("/admin/mfa");
-  if (claims.aal === "aal2") redirect("/dashboard");
+  if (await sessionVerified()) redirect("/dashboard");
+  const s = await codePageState(claims.sub, claims.session_id, claims.email);
+  const { e } = await searchParams;
   return (
     <div className="flex flex-col gap-4">
-      <MfaForm redirectTo="/dashboard" />
+      <EmailCodeForm {...s} autoSend={s.autoSend && e !== "send"} sendFailed={e === "send"} />
       <SignOutButton full />
     </div>
   );
