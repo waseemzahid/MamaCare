@@ -66,3 +66,13 @@ export const clinicHasPro = cache(async (): Promise<boolean> => {
   const { data } = await supabase.rpc("my_clinic_features");
   return Boolean((data as { pro?: boolean } | null)?.pro);
 });
+
+/** Reports (Week 11): Clinic Admin (aal2) and doctor. Receptionists never see reports. */
+export const REPORT_ROLES: StaffRole[] = ["clinic_admin", "doctor"];
+
+export async function requireReports(): Promise<StaffContext> {
+  const ctx = await requireStaff();
+  if (!REPORT_ROLES.includes(ctx.staff.role)) redirect("/dashboard");
+  if (ctx.staff.role === "clinic_admin" && ctx.aal !== "aal2") redirect("/mfa");
+  return ctx;
+}

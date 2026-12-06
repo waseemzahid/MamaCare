@@ -33,7 +33,7 @@ const VACCINES: NavItem = { label: "Vaccines", href: "/dashboard/vaccines", week
 const REMINDERS: NavItem = { label: "Reminders", href: "/dashboard/reminders", week: 8 };
 const BILLING: NavItem = { label: "Billing", href: "/dashboard/billing", week: 9 };
 const DISPENSARY: NavItem = { label: "Dispensary", href: "/dashboard/dispensary", week: 10 };
-const REPORTS: NavItem = { label: "Reports", week: 11 };
+const REPORTS: NavItem = { label: "Reports", href: "/dashboard/reports", week: 11 };
 const STAFF: NavItem = { label: "Staff", href: "/dashboard/staff", week: 2 };
 const SETTINGS: NavItem = { label: "Settings", href: "/dashboard/settings", week: 2 };
 
