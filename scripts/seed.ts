@@ -13,6 +13,7 @@ import {
   SEED_RELATIONSHIPS, SEED_THALASSEMIA, SEED_USERS,
   APPOINTMENT_A3_ID, APPOINTMENT_A_ID, APPOINTMENT_B_ID, BABY_AGE_DAYS, BABY_A_ID, CLINIC_A_ID, CLINIC_B_ID,
   COMMISSION_A_ID, INVOICE_A3_ID, INVOICE_A_ID, INVOICE_B_ID, PACKAGE_A_IDS, PACKAGE_B_ID, PRODUCT_A_IDS, PRODUCT_B_ID, SAVINGS_A_ID,
+  MESSAGE_A_ID, MESSAGE_A_DANGER_ID, MESSAGE_B_ID, ALERT_A_ID, ALERT_B_ID,
   ULTRASOUND_A_ID, ULTRASOUND_A_DRAFT_ID, ULTRASOUND_B_ID, ADDENDUM_A_ID, ADDENDUM_B_ID,
   DELIVERY_A_ID, PERSON_A3_ID, PERSON_A4_ID, PERSON_A_ID, PERSON_B_ID, PREGNANCY_A4_ID, PREGNANCY_A_ID, PREGNANCY_B_ID, VISIT_A_IDS,
 } from "./lib/fixtures";
@@ -253,7 +254,24 @@ async function main() {
   ], { onConflict: "id", ignoreDuplicates: true, defaultToNull: false }), "ultrasound addenda");
   console.log("  ✓ ultrasound reports (finalized, draft) and addenda");
 
-  console.log("Done. Fake accounts sign in with an emailed code; *.test mail is kept in dev_mail_outbox (never sent).");
+  // WhatsApp (FAKE): Mother A agreed to reminders; one chat per clinic and an
+  // open danger alert in each. Messages and alerts are append-only: kept, never rewritten.
+  check(await admin.from("persons").update({ whatsapp_opt_in: true }).eq("id", PERSON_A_ID).eq("clinic_id", CLINIC_A_ID), "opt-in");
+  check(await admin.from("messages").upsert([
+    { id: MESSAGE_A_ID, clinic_id: CLINIC_A_ID, person_id: PERSON_A_ID, phone: "+923000000001", direction: "in", source: "patient", status: "received",
+      wa_message_id: "wamid.FAKE-A1", body: "Fake: Assalam o alaikum, meri agli appointment kab hai?" },
+    { id: MESSAGE_A_DANGER_ID, clinic_id: CLINIC_A_ID, person_id: PERSON_A_ID, phone: "+923000000001", direction: "in", source: "patient", status: "received",
+      wa_message_id: "wamid.FAKE-A2", body: "Fake: subah se bacha hil nahi raha" },
+    { id: MESSAGE_B_ID, clinic_id: CLINIC_B_ID, person_id: PERSON_B_ID, phone: "+923000000101", direction: "in", source: "patient", status: "received",
+      wa_message_id: "wamid.FAKE-B1", body: "Fake: khoon aa raha hai" },
+  ], { onConflict: "id", ignoreDuplicates: true, defaultToNull: false }), "messages");
+  check(await admin.from("ai_alerts").upsert([
+    { id: ALERT_A_ID, clinic_id: CLINIC_A_ID, person_id: PERSON_A_ID, message_id: MESSAGE_A_DANGER_ID, phone: "+923000000001", severity: "red", signs: ["reduced_fetal_movement"] },
+    { id: ALERT_B_ID, clinic_id: CLINIC_B_ID, person_id: PERSON_B_ID, message_id: MESSAGE_B_ID, phone: "+923000000101", severity: "red", signs: ["bleeding"] },
+  ], { onConflict: "id", ignoreDuplicates: true, defaultToNull: false }), "alerts");
+  console.log("  ✓ WhatsApp: connected test numbers, chats and open danger alerts");
+
+  console.log("Done. Fake accounts sign in with an authenticator app (or an emailed code kept in dev_mail_outbox; .test mail is never sent).");
 }
 
 main().catch((err) => {

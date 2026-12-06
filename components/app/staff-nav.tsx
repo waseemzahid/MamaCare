@@ -14,6 +14,8 @@ import {
   Syringe,
   BellRing,
   ScanEye,
+  MessageCircle,
+  Siren,
   UserCog,
   Users,
 } from "lucide-react";
@@ -34,6 +36,8 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Staff: UserCog,
   Settings: Settings,
   Ultrasound: ScanEye,
+  WhatsApp: MessageCircle,
+  Alerts: Siren,
 };
 
 export type NavEntry = { label: string; href?: string; week: number };

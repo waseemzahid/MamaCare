@@ -11,6 +11,7 @@ import {
   setClinicStatus,
   updateClinic,
   updateSubscription,
+  updateWhatsAppConnection,
 } from "@/app/admin/(panel)/clinics/actions";
 import { CLINIC_TYPE_OPTIONS, PLAN_OPTIONS, SUB_STATUS_OPTIONS } from "@/lib/labels";
 import type { ActionState } from "@/lib/actions";
@@ -47,8 +48,8 @@ export function ClinicDetailsForm({ clinic, phone, whatsapp }: { clinic: Clinic;
 }
 
 export function SubscriptionForm({
-  clinicId, plan, status, pilotEndsAt, renewsAt,
-}: { clinicId: string; plan: string; status: string; pilotEndsAt: string; renewsAt: string }) {
+  clinicId, plan, status, pilotEndsAt, renewsAt, bundle, extraPrice,
+}: { clinicId: string; plan: string; status: string; pilotEndsAt: string; renewsAt: string; bundle: number; extraPrice: number }) {
   const [state, action, pending] = useActionState(updateSubscription, undefined);
   return (
     <form action={action} className="flex flex-col gap-4">
@@ -59,6 +60,8 @@ export function SubscriptionForm({
         <SelectField label="Status" name="sub_status" options={SUB_STATUS_OPTIONS} defaultValue={status} />
         <Field label="Pilot ends" name="pilot_ends_at" type="date" defaultValue={pilotEndsAt} />
         <Field label="Renews on" name="renews_at" type="date" defaultValue={renewsAt} />
+        <Field label="WhatsApp messages per month" name="message_bundle" type="number" min={0} step={1} defaultValue={String(bundle)} hint="Included in the plan (message bundle)." />
+        <Field label="Price per extra message (Rs)" name="message_extra_price_pkr" type="number" min={0} step="0.01" defaultValue={String(extraPrice)} hint="Charged above the bundle." />
       </div>
       <div className="flex justify-end">
         <Button type="submit" disabled={pending} className="h-10 rounded-full px-5">{pending ? "Saving…" : "Save plan"}</Button>
@@ -107,5 +110,21 @@ export function StatusActions({ clinicId, current }: { clinicId: string; current
         );
       })}
     </div>
+  );
+}
+
+export function WhatsAppConnectionForm({ clinicId, phoneNumberId }: { clinicId: string; phoneNumberId: string }) {
+  const [state, action, pending] = useActionState(updateWhatsAppConnection, undefined);
+  return (
+    <form action={action} className="flex flex-col gap-4">
+      <input type="hidden" name="clinic_id" value={clinicId} />
+      <Feedback state={state} />
+      <Field label="Meta Phone number ID" name="wa_phone_number_id" defaultValue={phoneNumberId} inputMode="numeric"
+        placeholder="e.g. 106540352242922" error={state?.fieldErrors?.wa_phone_number_id}
+        hint="From Meta WhatsApp Manager > API setup. Messages to this number go to this clinic only. Leave empty to disconnect." />
+      <div className="flex justify-end">
+        <Button type="submit" disabled={pending} className="h-10 rounded-full px-5">{pending ? "Saving…" : "Save connection"}</Button>
+      </div>
+    </form>
   );
 }

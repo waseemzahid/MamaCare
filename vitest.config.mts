@@ -16,7 +16,7 @@ export default defineConfig({
     fileParallelism: false,
     testTimeout: 60_000,
     // Never forward test-account codes to a real inbox during tests.
-    env: { DEV_MAIL_FORWARD_TO: "" },
+    env: { DEV_MAIL_FORWARD_TO: "", WHATSAPP_ACCESS_TOKEN: "", WHATSAPP_SEND_TO_ALL: "" },
     hookTimeout: 180_000,
   },
 });

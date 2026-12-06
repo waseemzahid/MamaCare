@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { ClinicDetailsForm, OwnerInvite, StatusActions, SubscriptionForm } from "@/components/admin/clinic-forms";
+import { ClinicDetailsForm, OwnerInvite, StatusActions, SubscriptionForm, WhatsAppConnectionForm } from "@/components/admin/clinic-forms";
 import { PageHeader } from "@/components/app/page-header";
 import { Panel } from "@/components/app/panel";
 import { StatCard } from "@/components/app/stat-card";
@@ -12,6 +12,7 @@ import { CLINIC_TYPE_LABEL, dateInputValue, formatDate, formatDateTime } from "@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { formatPkPhone } from "@/lib/validation/pk";
+import { monthRange, pkMonth, type Usage } from "@/lib/wa/usage";
 
 export const metadata = { title: "Clinic" };
 
@@ -35,7 +36,7 @@ async function ClinicDetail({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data: clinic } = await supabase
     .from("clinics")
-    .select("id, name, city, type, phone, whatsapp_number, status, admin_name, admin_email, created_at, subscriptions(plan, status, pilot_ends_at, renews_at)")
+    .select("id, name, city, type, phone, whatsapp_number, wa_phone_number_id, status, admin_name, admin_email, created_at, subscriptions(plan, status, pilot_ends_at, renews_at, message_bundle, message_extra_price_pkr)")
     .eq("id", id)
     .maybeSingle();
   if (!clinic) notFound();
@@ -51,6 +52,12 @@ async function ClinicDetail({ params }: { params: Promise<{ id: string }> }) {
     .limit(10);
 
   const ownerActive = n && Number(n.admins_active) > 0;
+  // WhatsApp usage this month: counts only (no message content reaches the super admin).
+  const { from, to } = monthRange(pkMonth());
+  const { data: usageRows } = await supabase.rpc("platform_message_usage", { p_from: from, p_to: to });
+  const usage = (usageRows as Usage[] | null ?? []).find((u) => u.clinic_id === id);
+  const billable = Number(usage?.billable ?? 0);
+  const bundle = Number(sub?.message_bundle ?? 0);
 
   return (
     <>
@@ -82,7 +89,19 @@ async function ClinicDetail({ params }: { params: Promise<{ id: string }> }) {
               status={sub?.status ?? "pilot"}
               pilotEndsAt={dateInputValue(sub?.pilot_ends_at)}
               renewsAt={dateInputValue(sub?.renews_at)}
+              bundle={bundle}
+              extraPrice={Number(sub?.message_extra_price_pkr ?? 0)}
             />
+          </Panel>
+          <Panel title="WhatsApp" description="Cloud API connection and this month's usage (counts only).">
+            <div className="flex flex-col gap-5">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <StatCard label="Received" value={Number(usage?.inbound ?? 0)} hint="From patients" />
+                <StatCard label="Sent" value={billable} hint={bundle ? `of ${bundle} in the bundle` : "No bundle set"} tone="teal" />
+                <StatCard label="Extra" value={Math.max(0, billable - bundle)} hint="Above the bundle" tone="amber" />
+              </div>
+              <WhatsAppConnectionForm clinicId={clinic.id} phoneNumberId={clinic.wa_phone_number_id ?? ""} />
+            </div>
           </Panel>
         </div>
         <div className="flex flex-col gap-6">

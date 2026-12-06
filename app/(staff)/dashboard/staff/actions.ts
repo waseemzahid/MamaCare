@@ -87,3 +87,17 @@ export async function updateClinicContact(_prev: ActionState, fd: FormData): Pro
   revalidatePath("/dashboard/settings");
   return { ok: true, message: "Clinic contact saved." };
 }
+
+/** WhatsApp number that receives red danger alerts for this staff member (empty = none). */
+export async function setAlertWhatsapp(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  await requireClinicAdmin();
+  const raw = text(fd, "alert_whatsapp");
+  const value = raw ? normalizePkMobile(raw) : null;
+  if (raw && !value) return { error: "Use a mobile number, e.g. 0300 1234567." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("staff").update({ alert_whatsapp: value }).eq("id", text(fd, "staff_id")).select("id");
+  if (error) return { error: dbErrorMessage(error) };
+  if (!data?.length) return { error: "Staff member not found." };
+  revalidatePath("/dashboard/staff");
+  return { ok: true, message: value ? "Alert number saved." : "Alert number removed." };
+}

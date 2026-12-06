@@ -8,6 +8,7 @@ const THAL = ["unknown", "normal", "carrier", "major"];
 export type PersonValues = {
   full_name: string; sex: string; date_of_birth: string | null; dob_is_estimated: boolean;
   phone: string | null; cnic: string | null; blood_group: string; preferred_language: string; thalassemia_status: string;
+  whatsapp_opt_in: boolean;
 };
 
 /** Validates the shared person fields used by registration, editing and "add family member". */
@@ -22,6 +23,7 @@ export function readPerson(fd: FormData): { values?: PersonValues; errors: Recor
   const blood_group = text(fd, "blood_group") || "unknown";
   const preferred_language = text(fd, "preferred_language") || "ur";
   const thalassemia_status = text(fd, "thalassemia_status") || "unknown";
+  const whatsapp_opt_in = fd.get("whatsapp_opt_in") === "on";
 
   if (full_name.length < 2) errors.full_name = "Enter the full name.";
   if (!SEXES.includes(sex)) errors.sex = "Choose one.";
@@ -51,7 +53,7 @@ export function readPerson(fd: FormData): { values?: PersonValues; errors: Recor
 
   if (Object.keys(errors).length) return { errors };
   return {
-    values: { full_name, sex, date_of_birth, dob_is_estimated, phone, cnic, blood_group, preferred_language, thalassemia_status },
+    values: { full_name, sex, date_of_birth, dob_is_estimated, phone, cnic, blood_group, preferred_language, thalassemia_status, whatsapp_opt_in: whatsapp_opt_in && Boolean(phone) },
     errors,
   };
 }

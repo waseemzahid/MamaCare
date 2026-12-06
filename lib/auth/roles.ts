@@ -51,6 +51,8 @@ const BILLING: NavItem = { label: "Billing", href: "/dashboard/billing", week: 9
 const DISPENSARY: NavItem = { label: "Dispensary", href: "/dashboard/dispensary", week: 10 };
 const ULTRASOUND: NavItem = { label: "Ultrasound", href: "/dashboard/ultrasound", week: 12 };
 const REPORTS: NavItem = { label: "Reports", href: "/dashboard/reports", week: 11 };
+const WHATSAPP: NavItem = { label: "WhatsApp", href: "/dashboard/messages", week: 13 };
+const ALERTS: NavItem = { label: "Alerts", href: "/dashboard/alerts", week: 14 };
 const STAFF: NavItem = { label: "Staff", href: "/dashboard/staff", week: 2 };
 const SETTINGS: NavItem = { label: "Settings", href: "/dashboard/settings", week: 2 };
 
@@ -59,13 +61,13 @@ const SETTINGS: NavItem = { label: "Settings", href: "/dashboard/settings", week
  * Hiding a link is never the access control itself: pages and RLS enforce it.
  */
 export const NAV_BY_ROLE: Record<StaffRole, NavItem[]> = {
-  clinic_admin: [TODAY, PATIENTS, PREGNANCIES, APPOINTMENTS, ULTRASOUND, VACCINES, REMINDERS, BILLING, DISPENSARY, REPORTS, STAFF, SETTINGS],
-  doctor: [TODAY, PATIENTS, PREGNANCIES, APPOINTMENTS, ULTRASOUND, VACCINES, REPORTS],
-  receptionist: [TODAY, PATIENTS, APPOINTMENTS, VACCINES, REMINDERS, BILLING],
-  nurse: [TODAY, PATIENTS, PREGNANCIES, APPOINTMENTS, VACCINES, REMINDERS],
+  clinic_admin: [TODAY, ALERTS, WHATSAPP, PATIENTS, PREGNANCIES, APPOINTMENTS, ULTRASOUND, VACCINES, REMINDERS, BILLING, DISPENSARY, REPORTS, STAFF, SETTINGS],
+  doctor: [TODAY, ALERTS, WHATSAPP, PATIENTS, PREGNANCIES, APPOINTMENTS, ULTRASOUND, VACCINES, REPORTS],
+  receptionist: [TODAY, ALERTS, WHATSAPP, PATIENTS, APPOINTMENTS, VACCINES, REMINDERS, BILLING],
+  nurse: [TODAY, ALERTS, WHATSAPP, PATIENTS, PREGNANCIES, APPOINTMENTS, VACCINES, REMINDERS],
   dispenser: [TODAY, DISPENSARY],
   sonographer: [TODAY, PATIENTS, PREGNANCIES, ULTRASOUND, APPOINTMENTS],
-  assistant: [TODAY, PATIENTS, PREGNANCIES, ULTRASOUND, APPOINTMENTS, VACCINES],
+  assistant: [TODAY, ALERTS, WHATSAPP, PATIENTS, PREGNANCIES, ULTRASOUND, APPOINTMENTS, VACCINES],
   cashier: [TODAY, PATIENTS, BILLING],
   pharmacist: [TODAY, DISPENSARY],
 };

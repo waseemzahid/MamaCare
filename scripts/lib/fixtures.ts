@@ -32,8 +32,8 @@ export const SEED_USERS: SeedUser[] = [
 ];
 
 export const SEED_CLINICS = [
-  { id: CLINIC_A_ID, name: "Clinic A (Test)", city: "Lahore", type: "clinic" as const },
-  { id: CLINIC_B_ID, name: "Clinic B (Test)", city: "Multan", type: "maternity_home" as const },
+  { id: CLINIC_A_ID, name: "Clinic A (Test)", city: "Lahore", type: "clinic" as const, wa_phone_number_id: "100000000000001" },
+  { id: CLINIC_B_ID, name: "Clinic B (Test)", city: "Multan", type: "maternity_home" as const, wa_phone_number_id: "100000000000002" },
 ];
 
 
@@ -132,3 +132,13 @@ export const ULTRASOUND_A_DRAFT_ID = "7a000000-0000-4000-8000-0000000000a2";
 export const ULTRASOUND_B_ID = "7b000000-0000-4000-8000-0000000000b1";
 export const ADDENDUM_A_ID = "7c000000-0000-4000-8000-0000000000a1";
 export const ADDENDUM_B_ID = "7c000000-0000-4000-8000-0000000000b1";
+
+// WhatsApp (FAKE). Fake Meta phone_number_ids for the two test clinics, one
+// conversation per clinic and an open danger alert in each.
+export const WA_PHONE_ID_A = "100000000000001";
+export const WA_PHONE_ID_B = "100000000000002";
+export const MESSAGE_A_ID = "8a000000-0000-4000-8000-0000000000a1";
+export const MESSAGE_A_DANGER_ID = "8a000000-0000-4000-8000-0000000000a2";
+export const MESSAGE_B_ID = "8b000000-0000-4000-8000-0000000000b1";
+export const ALERT_A_ID = "8c000000-0000-4000-8000-0000000000a1";
+export const ALERT_B_ID = "8c000000-0000-4000-8000-0000000000b1";

@@ -6,6 +6,7 @@ import { cn } from "cn";
 
 const ITEMS = [
   { label: "Clinics", href: "/admin", match: (p: string) => p === "/admin" || p.startsWith("/admin/clinics") },
+  { label: "WhatsApp usage", href: "/admin/messages", match: (p: string) => p.startsWith("/admin/messages") },
   { label: "Audit log", href: "/admin/audit", match: (p: string) => p.startsWith("/admin/audit") },
 ];
 

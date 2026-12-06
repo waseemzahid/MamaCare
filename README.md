@@ -30,5 +30,7 @@ Step 2 of sign-in is an authenticator app (scan the QR code on first sign-in). "
 | `npm test` | Seed fake data + cross-clinic isolation tests |
 | `npm run lint` / `npm run typecheck` | Static checks |
 | `npm run db:push` | Apply migrations to the linked Supabase project |
+| `npm run wa:simulate -- --to A --text "..."` | Send a fake, correctly signed incoming WhatsApp message (test project; see `docs/operations/whatsapp.md`) |
+| `npm run reset:authenticator -- <email>` | Remove a lost authenticator; the next sign-in shows a new QR code |
 
 CI (GitHub Actions) runs lint, types, isolation tests against a throwaway local Supabase, and a build on every push.

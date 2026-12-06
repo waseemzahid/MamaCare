@@ -140,10 +140,17 @@ export async function updateSubscription(_prev: ActionState, fd: FormData): Prom
   const plan = text(fd, "plan");
   const status = text(fd, "sub_status");
   if (!PLANS.includes(plan) || !SUB_STATUSES.includes(status)) return { error: "Choose a plan and status." };
+  const bundle = Number(text(fd, "message_bundle") || 0);
+  const extraPrice = Number(text(fd, "message_extra_price_pkr") || 0);
+  if (!Number.isInteger(bundle) || bundle < 0 || bundle > 10_000_000) return { error: "Messages per month must be a whole number." };
+  if (!Number.isFinite(extraPrice) || extraPrice < 0 || extraPrice > 100_000) return { error: "Enter the price per extra message in rupees." };
   const supabase = await createClient();
   const { error } = await supabase
     .from("subscriptions")
-    .update({ plan, status, pilot_ends_at: readDate(fd, "pilot_ends_at"), renews_at: readDate(fd, "renews_at") })
+    .update({
+      plan, status, pilot_ends_at: readDate(fd, "pilot_ends_at"), renews_at: readDate(fd, "renews_at"),
+      message_bundle: bundle, message_extra_price_pkr: extraPrice,
+    })
     .eq("clinic_id", clinicId);
   if (error) return { error: dbErrorMessage(error) };
   revalidatePath(`/admin/clinics/${clinicId}`);
@@ -159,4 +166,20 @@ export async function setClinicStatus(fd: FormData) {
   await supabase.from("clinics").update({ status }).eq("id", clinicId);
   revalidatePath(`/admin/clinics/${clinicId}`);
   revalidatePath("/admin");
+}
+
+/** Super admin: connects the clinic's WhatsApp Business number (Meta phone_number_id). */
+export async function updateWhatsAppConnection(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  await requirePlatformAdmin();
+  const id = text(fd, "clinic_id");
+  const raw = text(fd, "wa_phone_number_id").replace(/s/g, "");
+  if (raw && !/^[0-9]{5,30}$/.test(raw)) return { fieldErrors: { wa_phone_number_id: "The Phone number ID is digits only (Meta WhatsApp Manager > API setup)." } };
+  const supabase = await createClient();
+  const { error } = await supabase.from("clinics").update({ wa_phone_number_id: raw || null }).eq("id", id);
+  if (error) {
+    if (error.code === "23505") return { fieldErrors: { wa_phone_number_id: "This number is already connected to another clinic." } };
+    return { error: dbErrorMessage(error) };
+  }
+  revalidatePath(`/admin/clinics/${id}`);
+  return { ok: true, message: raw ? "WhatsApp number connected." : "WhatsApp number disconnected." };
 }

@@ -6,7 +6,7 @@ import { Field, NativeSelect, SelectField } from "@/components/app/field";
 import { InviteLinkCard } from "@/components/app/invite-link-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { changeRole, inviteStaff, removeStaff, resendStaffInvite } from "@/app/(staff)/dashboard/staff/actions";
+import { changeRole, inviteStaff, removeStaff, resendStaffInvite, setAlertWhatsapp } from "@/app/(staff)/dashboard/staff/actions";
 import { ROLE_LABELS, STAFF_ROLES } from "@/lib/auth/roles";
 
 const ROLE_OPTIONS = STAFF_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }));
@@ -78,5 +78,20 @@ export function RowActions({ staffId, name, pending, clinicName }: { staffId: st
         <div className="w-full min-w-72 text-left"><InviteLinkCard link={inviteState.inviteLink} name={name} clinic={clinicName} /></div>
       )}
     </div>
+  );
+}
+
+/** Clinic Admin: which WhatsApp number gets red danger alerts for this staff member. */
+export function AlertNumberForm({ staffId, value }: { staffId: string; value: string }) {
+  const [state, action, pending] = useActionState(setAlertWhatsapp, undefined);
+  return (
+    <form action={action} className="flex items-center gap-2">
+      <input type="hidden" name="staff_id" value={staffId} />
+      <input name="alert_whatsapp" defaultValue={value} inputMode="tel" placeholder="Alert WhatsApp 0300…" aria-label="WhatsApp number for danger alerts"
+        className="h-9 w-44 rounded-lg border border-input bg-white px-2.5 text-sm text-plum outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30" />
+      <Button type="submit" variant="outline" disabled={pending} className="h-9 rounded-full px-3 text-xs">Save</Button>
+      {state?.error && <span className="text-xs text-destructive">{state.error}</span>}
+      {state?.ok && <span className="text-xs text-teal">{state.message}</span>}
+    </form>
   );
 }

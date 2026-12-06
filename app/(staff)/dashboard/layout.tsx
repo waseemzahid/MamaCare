@@ -10,6 +10,9 @@ import { getLang } from "@/lib/i18n/server";
 import { signOut } from "@/lib/auth/actions";
 import { requireStaff } from "@/lib/auth/dal";
 import { NAV_BY_ROLE, ROLE_LABELS } from "@/lib/auth/roles";
+import { MESSAGE_ROLES } from "@/lib/auth/guards";
+import { AlertBanner } from "@/components/messages/alert-forms";
+import { createClient } from "@/lib/supabase/server";
 
 export default function StaffLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -31,6 +34,12 @@ function initials(name: string) {
 async function StaffShell({ children }: { children: React.ReactNode }) {
   const ctx = await requireStaff();
   const nav = NAV_BY_ROLE[ctx.staff.role];
+  // Open danger alerts (RLS: own clinic, messaging roles only).
+  const seesAlerts = MESSAGE_ROLES.includes(ctx.staff.role) && (ctx.staff.role !== "clinic_admin" || ctx.aal === "aal2");
+  const { data: openAlerts } = seesAlerts
+    ? await (await createClient()).from("ai_alerts").select("severity").eq("status", "open").limit(200)
+    : { data: [] as { severity: string }[] };
+  const red = (openAlerts ?? []).filter((a) => a.severity === "red").length;
   const lang = await getLang();
 
   return (
@@ -77,7 +86,10 @@ async function StaffShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <main className="flex-1 px-5 py-7 sm:px-8 lg:px-10 lg:py-10">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">{children}</div>
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
+          {seesAlerts && <AlertBanner initialRed={red} initialOrange={(openAlerts?.length ?? 0) - red} />}
+          {children}
+        </div>
       </main>
     </LangProvider>
   );

@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/app/page-header";
 import { Panel } from "@/components/app/panel";
 import { StatusChip } from "@/components/app/status-chip";
-import { InviteStaffForm, RoleForm, RowActions } from "@/components/staff/staff-forms";
-import { requireClinicAdmin } from "@/lib/auth/guards";
+import { AlertNumberForm, InviteStaffForm, RoleForm, RowActions } from "@/components/staff/staff-forms";
+import { MESSAGE_ROLES, requireClinicAdmin } from "@/lib/auth/guards";
 import { ROLE_LABELS, isStaffRole } from "@/lib/auth/roles";
 import { formatDate } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/server";
+import { formatPkPhone } from "@/lib/validation/pk";
 
 export const metadata = { title: "Staff" };
 
@@ -26,7 +27,7 @@ async function StaffManager() {
   const supabase = await createClient();
   const { data: staff } = await supabase
     .from("staff")
-    .select("id, user_id, name, email, role, activated_at, created_at")
+    .select("id, user_id, name, email, role, activated_at, created_at, alert_whatsapp")
     .order("created_at");
 
   return (
@@ -60,6 +61,7 @@ async function StaffManager() {
                       <RowActions staffId={m.id} name={m.name} pending={invited} clinicName={ctx.clinic.name} />
                     </>
                   )}
+                  {MESSAGE_ROLES.includes(m.role) && <AlertNumberForm staffId={m.id} value={formatPkPhone(m.alert_whatsapp)} />}
                 </div>
               </li>
             );

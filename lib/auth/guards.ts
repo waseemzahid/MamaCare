@@ -86,3 +86,13 @@ export async function requireUltrasoundWrite(): Promise<StaffContext> {
   if (!ULTRASOUND_WRITE_ROLES.includes(ctx.staff.role)) redirect("/dashboard/ultrasound");
   return ctx;
 }
+
+/** WhatsApp inbox and danger alerts (Weeks 13-14): the roles that talk to patients. */
+export const MESSAGE_ROLES: StaffRole[] = ["clinic_admin", "doctor", "receptionist", "nurse", "assistant"];
+
+export async function requireMessaging(): Promise<StaffContext> {
+  const ctx = await requireStaff();
+  if (!MESSAGE_ROLES.includes(ctx.staff.role)) redirect("/dashboard");
+  if (ctx.staff.role === "clinic_admin" && ctx.aal !== "aal2") redirect("/mfa");
+  return ctx;
+}

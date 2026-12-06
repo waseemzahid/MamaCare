@@ -12,7 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   CLINIC_A_ID, CLINIC_B_ID, FAMILY_A_ID, FAMILY_B_ID, PERSON_A3_ID, PERSON_A_HUSBAND_ID, PERSON_A_ID, PERSON_B_ID,
   PREGNANCY_A_ID, PREGNANCY_B_ID, APPOINTMENT_A_ID, BABY_A_ID, INVOICE_A_ID, INVOICE_B_ID, PRODUCT_A_IDS, PRODUCT_B_ID,
-  ULTRASOUND_A_ID, ULTRASOUND_B_ID,
+  ULTRASOUND_A_ID, ULTRASOUND_B_ID, MESSAGE_A_ID, MESSAGE_B_ID,
 } from "../../scripts/lib/fixtures";
 import { anonClient, RLS_DENIED, service, signIn, type SignedIn } from "../helpers/supabase";
 
@@ -20,7 +20,7 @@ const CLINIC_TABLES = [
   "staff", "audit_log", "families", "persons", "relationships", "medical_history", "consents", "pregnancies",
   "visits", "reports", "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders",
   "packages", "invoices", "savings_plans", "payments", "referral_commissions", "products", "stock_batches", "sales", "sale_items",
-  "ultrasound_reports", "ultrasound_addenda",
+  "ultrasound_reports", "ultrasound_addenda", "messages", "ai_alerts",
 ] as const; // carry clinic_id; no platform-admin policy
 const PLATFORM_TABLES = ["clinics", "subscriptions", "platform_admins", "platform_audit_log"] as const;
 const ALL_TABLES = [...CLINIC_TABLES, ...PLATFORM_TABLES];
@@ -62,7 +62,7 @@ async function snapshot(clinicId: string) {
   const more = [
     "visits", "reports", "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders",
     "packages", "invoices", "savings_plans", "payments", "referral_commissions", "products", "stock_batches", "sales", "sale_items",
-    "ultrasound_reports", "ultrasound_addenda",
+    "ultrasound_reports", "ultrasound_addenda", "messages", "ai_alerts",
   ];
   const extra = await Promise.all(more.map((t) => service.from(t).select("*").eq("clinic_id", clinicId).order("id")));
   const [clinic, sub, staff, audit, admins, families, persons, rels, history, consents, pregs] = await Promise.all([
@@ -202,6 +202,12 @@ function insertInto(client: SupabaseClient, table: string, clinicId: string, act
       return client.from("ultrasound_addenda").insert({
         clinic_id: clinicId, report_id: clinicId === CLINIC_A_ID ? ULTRASOUND_A_ID : ULTRASOUND_B_ID, note: "Forged addendum",
       });
+    case "messages":
+      return client.from("messages").insert({ clinic_id: clinicId, phone: clinicId === CLINIC_A_ID ? "+923000000001" : "+923000000101", body: "Forged reply" });
+    case "ai_alerts":
+      return client.from("ai_alerts").insert({
+        clinic_id: clinicId, message_id: clinicId === CLINIC_A_ID ? MESSAGE_A_ID : MESSAGE_B_ID, phone: "+923000000001", severity: "red", signs: ["bleeding"],
+      });
     case "platform_admins":
       return client.from("platform_admins").insert({ user_id: actorId });
     case "platform_audit_log":
@@ -241,6 +247,8 @@ const UPDATE_VALUES: Record<string, Record<string, unknown>> = {
   sale_items: { qty: 99 },
   ultrasound_reports: { findings: "Hacked" },
   ultrasound_addenda: { note: "Hacked" },
+  messages: { body: "Hacked" },
+  ai_alerts: { status: "handled", handled_note: "Hacked" },
   platform_admins: { created_at: new Date(0).toISOString() },
   platform_audit_log: { action: "tampered" },
 };

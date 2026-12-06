@@ -8,11 +8,12 @@ import { Button } from "@/components/ui/button";
 import { registerPatient, updatePatient } from "@/app/(staff)/dashboard/patients/actions";
 import { THALASSEMIA_OPTIONS } from "@/lib/family";
 import { BLOOD_GROUP_OPTIONS, LANGUAGE_OPTIONS, SEX_OPTIONS } from "@/lib/patients";
+import { T } from "@/components/i18n/lang";
 import { cn } from "cn";
 
 export type PersonDefaults = {
   id?: string; full_name?: string; sex?: string; date_of_birth?: string | null; dob_is_estimated?: boolean;
-  phone?: string; cnic?: string; blood_group?: string; preferred_language?: string; thalassemia_status?: string;
+  phone?: string; cnic?: string; blood_group?: string; preferred_language?: string; thalassemia_status?: string; whatsapp_opt_in?: boolean;
 };
 
 export function PersonFields({ d, e }: { d: PersonDefaults; e: Record<string, string> }) {
@@ -28,6 +29,11 @@ export function PersonFields({ d, e }: { d: PersonDefaults; e: Record<string, st
       <Field label="CNIC (optional)" name="cnic" inputMode="numeric" defaultValue={d.cnic} placeholder="35202-1234567-1" error={e.cnic} />
       <SelectField label="Preferred language" name="preferred_language" options={LANGUAGE_OPTIONS} defaultValue={d.preferred_language ?? "ur"} />
       <SelectField label="Thalassemia" name="thalassemia_status" options={THALASSEMIA_OPTIONS} defaultValue={d.thalassemia_status ?? "unknown"} error={e.thalassemia_status} className="sm:col-span-2" hint="Carrier status of both spouses is checked for thalassemia risk." />
+      <label className="flex items-start gap-2 text-sm text-plum sm:col-span-2">
+        <input type="checkbox" name="whatsapp_opt_in" defaultChecked={Boolean(d.whatsapp_opt_in)} className="mt-0.5 size-4 accent-teal" />
+        <span><T>Patient agrees to receive automatic WhatsApp reminders on this mobile number</T>
+          <span className="block text-xs text-ink-soft"><T>Ask her first. She can send STOP at any time to turn them off.</T></span></span>
+      </label>
     </div>
   );
 }

@@ -8,7 +8,9 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // /r/<token>: patient report links (no sign-in; the token is the key).
-  if (!claims && !PUBLIC_PATHS.includes(pathname) && !pathname.startsWith("/r/")) {
+  // /api/whatsapp/ and /api/cron/ check their own signature or secret.
+  const selfAuthenticated = pathname.startsWith("/api/whatsapp/") || pathname.startsWith("/api/cron/");
+  if (!claims && !PUBLIC_PATHS.includes(pathname) && !pathname.startsWith("/r/") && !selfAuthenticated) {
     const url = request.nextUrl.clone();
     url.pathname = pathname.startsWith("/admin") ? "/admin/login" : "/login";
     url.search = "";
