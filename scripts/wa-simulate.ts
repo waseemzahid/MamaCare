@@ -10,10 +10,14 @@
  * --from   the patient's mobile (default 03000000001, Test Mother A)
  * --url    the app (default http://localhost:3000)
  * Needs WHATSAPP_APP_SECRET (same value as the app) in .env.local.
+ *
+ * WasenderAPI clinics (provider switch on the super admin's clinic page):
+ *   npm run wa:simulate -- --provider wasender --to B --secret "<webhook secret>" --text "pani nikal raha hai"
+ * --to is A or B or a clinic id; --secret is the webhook secret saved for that clinic.
  */
 import { randomUUID } from "node:crypto";
 import { env } from "./lib/env";
-import { WA_PHONE_ID_A, WA_PHONE_ID_B } from "./lib/fixtures";
+import { CLINIC_A_ID, CLINIC_B_ID, WA_PHONE_ID_A, WA_PHONE_ID_B } from "./lib/fixtures";
 import { signBody } from "../lib/wa/signature";
 
 function arg(name: string, fallback?: string): string | undefined {
@@ -30,6 +34,24 @@ async function main() {
   const text = arg("--text");
   if (!text) throw new Error('Give the message with --text "..."');
   if (/mamacare\.pk/.test(url)) throw new Error("Refusing: this tool is for the test project only.");
+
+  if (arg("--provider") === "wasender") {
+    const clinicId = to === "A" ? CLINIC_A_ID : to === "B" ? CLINIC_B_ID : to;
+    const secret = arg("--secret");
+    if (!secret) throw new Error('Give the clinic\'s webhook secret with --secret "..."');
+    const wsBody = JSON.stringify({
+      event: "messages.received", timestamp: Math.floor(Date.now() / 1000),
+      data: { messages: {
+        key: { id: `SIM${randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase()}`, fromMe: false, remoteJid: "simulator@lid", cleanedSenderPn: from },
+        messageBody: text, message: { conversation: text },
+      } },
+    });
+    const res = await fetch(`${url}/api/whatsapp/wasender/${clinicId}`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Webhook-Signature": secret }, body: wsBody,
+    });
+    console.log(`HTTP ${res.status}`, await res.text());
+    return;
+  }
 
   const body = JSON.stringify({
     object: "whatsapp_business_account",

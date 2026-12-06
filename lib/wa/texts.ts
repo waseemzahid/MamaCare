@@ -59,3 +59,18 @@ export function optKeyword(text: string): "stop" | "start" | null {
 export function signsText(signs: readonly string[]): string {
   return signs.map((s) => SIGN_LABELS[s as DangerSign] ?? s).join(", ");
 }
+
+/**
+ * Plain-text wording of our Meta templates, for providers without templates
+ * (WasenderAPI). Params are in the same order as the Meta template.
+ */
+export function templateText(t: { name: string; params: string[] }): string {
+  if (t.name === (process.env.WHATSAPP_TEMPLATE_STAFF_ALERT || "mamacare_staff_alert")) {
+    const [who, signs, clinic] = t.params;
+    return [
+      `🚨 خطرے کی علامت: ${who}۔ علامات: ${signs}۔ فوراً رابطہ کریں۔`,
+      `🚨 Danger alert (${clinic}): ${who}. Signs: ${signs}. Please contact her now and open MamaCare > Alerts.`,
+    ].join("\n\n");
+  }
+  return t.params.join("\n\n"); // reminder: the reminder text itself
+}

@@ -39,7 +39,7 @@ async function UsageTable({ searchParams }: { searchParams: Search }) {
   const { from, to } = monthRange(month);
   const supabase = await createClient(); // platform admin (aal2): clinics + subscriptions; usage is counts only
   const [{ data: clinics }, { data: usageRows, error }] = await Promise.all([
-    supabase.from("clinics").select("id, name, city, status, wa_phone_number_id, subscriptions(plan, message_bundle, message_extra_price_pkr)").order("name"),
+    supabase.from("clinics").select("id, name, city, status, wa_connected, wa_provider, subscriptions(plan, message_bundle, message_extra_price_pkr)").order("name"),
     supabase.rpc("platform_message_usage", { p_from: from, p_to: to }),
   ]);
   const usage = new Map((usageRows as Usage[] | null ?? []).map((u) => [u.clinic_id, u]));
@@ -89,7 +89,7 @@ async function UsageTable({ searchParams }: { searchParams: Search }) {
                       <Link href={`/admin/clinics/${r.id}`} className="font-medium text-plum hover:underline">{r.name}</Link>
                       <p className="text-xs text-ink-soft capitalize">{r.city} · {r.plan}</p>
                     </td>
-                    <td className="px-5 py-3">{r.wa_phone_number_id ? <StatusChip tone="success">Connected</StatusChip> : <StatusChip tone="neutral">Not connected</StatusChip>}</td>
+                    <td className="px-5 py-3">{r.wa_connected ? <StatusChip tone="success">{r.wa_provider === "wasender" ? "WasenderAPI" : "Meta"}</StatusChip> : <StatusChip tone="neutral">Not connected</StatusChip>}</td>
                     <td className="px-5 py-3 text-right tabular-nums">{r.inbound}</td>
                     <td className="px-5 py-3 text-right tabular-nums">{r.billable}</td>
                     <td className="px-5 py-3 text-right tabular-nums">{r.bundle || "—"}</td>

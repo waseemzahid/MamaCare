@@ -6,6 +6,7 @@ import { dbErrorMessage, type ActionState } from "@/lib/actions";
 import { discardInvitedUser, issueInvite, reissueInvite } from "@/lib/invites";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { encryptSecret, secretsKeySet, wasenderEnabled, wasenderSecrets } from "@/lib/wa/connection";
 import { isEmail, normalizePkMobile, normalizePkPhone, text } from "@/lib/validation/pk";
 
 const CLINIC_TYPES = ["clinic", "maternity_home", "hospital"];
@@ -168,18 +169,61 @@ export async function setClinicStatus(fd: FormData) {
   revalidatePath("/admin");
 }
 
-/** Super admin: connects the clinic's WhatsApp Business number (Meta phone_number_id). */
+/**
+ * Super admin: picks the clinic's WhatsApp provider and connects it.
+ * - meta: the clinic's Meta phone_number_id (official Cloud API).
+ * - wasender: WasenderAPI session API key + webhook secret (unofficial; test
+ *   project and pilot only, needs WASENDER_ENABLED=true). Both are encrypted
+ *   before storage; blank fields keep the saved value; they are never shown again.
+ */
 export async function updateWhatsAppConnection(_prev: ActionState, fd: FormData): Promise<ActionState> {
-  await requirePlatformAdmin();
+  const me = await requirePlatformAdmin();
   const id = text(fd, "clinic_id");
-  const raw = text(fd, "wa_phone_number_id").replace(/s/g, "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: "Clinic not found." };
+  const provider = text(fd, "wa_provider") || "meta";
+  if (provider !== "meta" && provider !== "wasender") return { fieldErrors: { wa_provider: "Choose a provider." } };
+  const raw = text(fd, "wa_phone_number_id").replace(/\s/g, "");
   if (raw && !/^[0-9]{5,30}$/.test(raw)) return { fieldErrors: { wa_phone_number_id: "The Phone number ID is digits only (Meta WhatsApp Manager > API setup)." } };
+  const apiKey = text(fd, "wasender_api_key").replace(/\s/g, "");
+  const webhookSecret = text(fd, "wasender_webhook_secret").replace(/\s/g, "");
+  const clearWasender = fd.get("wasender_clear") === "on";
+
+  const admin = createAdminClient(); // clinic_wa_secrets only, always filtered by clinic_id
+  if (provider === "wasender" && !clearWasender) {
+    if (!wasenderEnabled()) return { error: "WasenderAPI is switched off on this server (WASENDER_ENABLED)." };
+    if (!secretsKeySet()) return { error: "WA_SECRETS_KEY is not set on this server, so keys cannot be stored safely." };
+    if (apiKey && (apiKey.length < 10 || apiKey.length > 500)) return { fieldErrors: { wasender_api_key: "This does not look like a WasenderAPI key." } };
+    if (webhookSecret && (webhookSecret.length < 8 || webhookSecret.length > 500)) return { fieldErrors: { wasender_webhook_secret: "This does not look like a webhook secret." } };
+    if (!apiKey || !webhookSecret) {
+      const saved = await wasenderSecrets(admin, id);
+      if (!apiKey && !saved.apiKey) return { fieldErrors: { wasender_api_key: "Paste the session's API key." } };
+      if (!webhookSecret && !saved.webhookSecret) return { fieldErrors: { wasender_webhook_secret: "Paste the session's webhook secret." } };
+    }
+  }
+
+  // Through RLS (platform admin, aal2): proves the right to change this clinic; audited by trigger.
   const supabase = await createClient();
-  const { error } = await supabase.from("clinics").update({ wa_phone_number_id: raw || null }).eq("id", id);
+  const { data: updated, error } = await supabase.from("clinics")
+    .update({ wa_provider: provider, wa_phone_number_id: raw || null }).eq("id", id).select("id");
   if (error) {
     if (error.code === "23505") return { fieldErrors: { wa_phone_number_id: "This number is already connected to another clinic." } };
     return { error: dbErrorMessage(error) };
   }
+  if (!updated?.length) return { error: "Clinic not found." };
+
+  if (clearWasender) {
+    await admin.from("clinic_wa_secrets").delete().eq("clinic_id", id);
+    await supabase.from("platform_audit_log").insert({ admin_user_id: me.userId, action: "whatsapp.wasender_removed", target: `clinic:${id}` });
+  } else if (provider === "wasender" && (apiKey || webhookSecret)) {
+    const row: Record<string, string> = { clinic_id: id };
+    if (apiKey) row.wasender_api_key_enc = encryptSecret(apiKey);
+    if (webhookSecret) row.wasender_webhook_secret_enc = encryptSecret(webhookSecret);
+    const { error: sErr } = await admin.from("clinic_wa_secrets").upsert(row, { onConflict: "clinic_id" });
+    if (sErr) return { error: "Could not save the WasenderAPI keys." };
+    await supabase.from("platform_audit_log").insert({ admin_user_id: me.userId, action: "whatsapp.wasender_keys_set", target: `clinic:${id}` });
+  }
   revalidatePath(`/admin/clinics/${id}`);
-  return { ok: true, message: raw ? "WhatsApp number connected." : "WhatsApp number disconnected." };
+  const { data: now } = await supabase.from("clinics").select("wa_connected").eq("id", id).single();
+  const name = provider === "meta" ? "Meta" : "WasenderAPI";
+  return { ok: true, message: now?.wa_connected ? `WhatsApp connected through ${name}.` : `Saved. ${name} is selected but not connected yet.` };
 }

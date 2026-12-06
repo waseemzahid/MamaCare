@@ -46,7 +46,7 @@ async function Inbox({ searchParams }: { searchParams: Search }) {
   const { phone: selected } = await searchParams;
   const supabase = await createClient(); // RLS: own clinic, messaging roles
   const [{ data: clinic }, { data: recent }, { data: openAlerts }] = await Promise.all([
-    supabase.from("clinics").select("wa_phone_number_id, whatsapp_number").eq("id", ctx.clinic.id).single(),
+    supabase.from("clinics").select("wa_connected, whatsapp_number").eq("id", ctx.clinic.id).single(),
     supabase.from("messages").select("phone, body, kind, direction, created_at, person_id, persons(full_name)")
       .order("created_at", { ascending: false }).limit(500),
     supabase.from("ai_alerts").select("phone, severity").eq("status", "open"),
@@ -78,10 +78,10 @@ async function Inbox({ searchParams }: { searchParams: Search }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {!clinic?.wa_phone_number_id && (
+      {!clinic?.wa_connected && (
         <p className="flex items-start gap-2 rounded-2xl bg-amber-soft px-5 py-3 text-sm text-amber-ink">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <Tx>{"This clinic's WhatsApp Business number is not connected yet, so no messages arrive here. Ask MamaCare to connect it. Until then, use the free \"Send on WhatsApp\" buttons."}</Tx>
+          <Tx>{"This clinic's WhatsApp number is not connected yet, so no messages arrive here. Ask MamaCare to connect it. Until then, use the free \"Send on WhatsApp\" buttons."}</Tx>
         </p>
       )}
       <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">

@@ -10,6 +10,8 @@ import { CLINIC_STATUS_TONE, StatusChip } from "@/components/app/status-chip";
 import { requirePlatformAdmin } from "@/lib/auth/dal";
 import { CLINIC_TYPE_LABEL, dateInputValue, formatDate, formatDateTime } from "@/lib/labels";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { siteOrigin } from "@/lib/invites";
+import { secretsKeySet, wasenderEnabled } from "@/lib/wa/connection";
 import { createClient } from "@/lib/supabase/server";
 import { formatPkPhone } from "@/lib/validation/pk";
 import { monthRange, pkMonth, type Usage } from "@/lib/wa/usage";
@@ -36,7 +38,7 @@ async function ClinicDetail({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data: clinic } = await supabase
     .from("clinics")
-    .select("id, name, city, type, phone, whatsapp_number, wa_phone_number_id, status, admin_name, admin_email, created_at, subscriptions(plan, status, pilot_ends_at, renews_at, message_bundle, message_extra_price_pkr)")
+    .select("id, name, city, type, phone, whatsapp_number, wa_phone_number_id, wa_provider, wa_connected, status, admin_name, admin_email, created_at, subscriptions(plan, status, pilot_ends_at, renews_at, message_bundle, message_extra_price_pkr)")
     .eq("id", id)
     .maybeSingle();
   if (!clinic) notFound();
@@ -52,6 +54,10 @@ async function ClinicDetail({ params }: { params: Promise<{ id: string }> }) {
     .limit(10);
 
   const ownerActive = n && Number(n.admins_active) > 0;
+  // Only whether keys exist; the keys themselves never leave the server.
+  const { count: secretRows } = await createAdminClient().from("clinic_wa_secrets")
+    .select("clinic_id", { count: "exact", head: true }).eq("clinic_id", id).not("wasender_api_key_enc", "is", null);
+  const webhookUrl = `${await siteOrigin()}/api/whatsapp/wasender/${id}`;
   // WhatsApp usage this month: counts only (no message content reaches the super admin).
   const { from, to } = monthRange(pkMonth());
   const { data: usageRows } = await supabase.rpc("platform_message_usage", { p_from: from, p_to: to });
@@ -93,14 +99,16 @@ async function ClinicDetail({ params }: { params: Promise<{ id: string }> }) {
               extraPrice={Number(sub?.message_extra_price_pkr ?? 0)}
             />
           </Panel>
-          <Panel title="WhatsApp" description="Cloud API connection and this month's usage (counts only).">
+          <Panel title="WhatsApp" description={`${clinic.wa_connected ? "Connected" : "Not connected"} · ${clinic.wa_provider === "wasender" ? "WasenderAPI" : "Meta Cloud API"}. This month's usage (counts only).`}>
             <div className="flex flex-col gap-5">
               <div className="grid gap-3 sm:grid-cols-3">
                 <StatCard label="Received" value={Number(usage?.inbound ?? 0)} hint="From patients" />
                 <StatCard label="Sent" value={billable} hint={bundle ? `of ${bundle} in the bundle` : "No bundle set"} tone="teal" />
                 <StatCard label="Extra" value={Math.max(0, billable - bundle)} hint="Above the bundle" tone="amber" />
               </div>
-              <WhatsAppConnectionForm clinicId={clinic.id} phoneNumberId={clinic.wa_phone_number_id ?? ""} />
+              <WhatsAppConnectionForm clinicId={clinic.id} provider={clinic.wa_provider === "wasender" ? "wasender" : "meta"}
+                phoneNumberId={clinic.wa_phone_number_id ?? ""} wasenderSaved={Boolean(secretRows)}
+                wasenderAllowed={wasenderEnabled() && secretsKeySet()} webhookUrl={webhookUrl} />
             </div>
           </Panel>
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import { MailPlus, Pause, Play, Archive } from "lucide-react";
+import { useActionState, useState } from "react";
+import { MailPlus, Pause, Play, Archive, TriangleAlert } from "lucide-react";
 import { Field, SelectField } from "@/components/app/field";
 import { InviteLinkCard } from "@/components/app/invite-link-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -113,15 +113,53 @@ export function StatusActions({ clinicId, current }: { clinicId: string; current
   );
 }
 
-export function WhatsAppConnectionForm({ clinicId, phoneNumberId }: { clinicId: string; phoneNumberId: string }) {
+export function WhatsAppConnectionForm({ clinicId, provider, phoneNumberId, wasenderSaved, wasenderAllowed, webhookUrl }: {
+  clinicId: string; provider: "meta" | "wasender"; phoneNumberId: string;
+  wasenderSaved: boolean; wasenderAllowed: boolean; webhookUrl: string;
+}) {
   const [state, action, pending] = useActionState(updateWhatsAppConnection, undefined);
+  const [choice, setChoice] = useState(provider);
+  const e = state?.fieldErrors ?? {};
   return (
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="clinic_id" value={clinicId} />
       <Feedback state={state} />
-      <Field label="Meta Phone number ID" name="wa_phone_number_id" defaultValue={phoneNumberId} inputMode="numeric"
-        placeholder="e.g. 106540352242922" error={state?.fieldErrors?.wa_phone_number_id}
-        hint="From Meta WhatsApp Manager > API setup. Messages to this number go to this clinic only. Leave empty to disconnect." />
+      <SelectField label="Provider" name="wa_provider" value={choice} error={e.wa_provider}
+        onChange={(ev) => setChoice(ev.target.value as "meta" | "wasender")}
+        options={[
+          { value: "meta", label: "Meta WhatsApp Cloud API (official)" },
+          { value: "wasender", label: "WasenderAPI (unofficial, pilot only)" },
+        ]} />
+      {choice === "meta" ? (
+        <Field label="Meta Phone number ID" name="wa_phone_number_id" defaultValue={phoneNumberId} inputMode="numeric"
+          placeholder="e.g. 106540352242922" error={e.wa_phone_number_id}
+          hint="From Meta WhatsApp Manager > API setup. Messages to this number go to this clinic only. Leave empty to disconnect." />
+      ) : (
+        <>
+          <input type="hidden" name="wa_phone_number_id" value={phoneNumberId} />
+          <p className="flex items-start gap-2 rounded-xl bg-amber-soft px-3 py-2 text-sm text-amber-ink">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+            <span>WasenderAPI links a normal WhatsApp number like WhatsApp Web. It is not an official Meta service: the number can be banned, and it needs legal sign-off before real patients. Use it for testing and the pilot only.</span>
+          </p>
+          {!wasenderAllowed && <Alert variant="destructive"><AlertDescription>WasenderAPI is switched off on this server (WASENDER_ENABLED, WA_SECRETS_KEY).</AlertDescription></Alert>}
+          <Field label="Session API key" name="wasender_api_key" type="password" autoComplete="off" error={e.wasender_api_key}
+            placeholder={wasenderSaved ? "Saved. Leave empty to keep it" : "From WasenderAPI > Sessions > API key"}
+            hint="Stored encrypted. Never shown again." />
+          <Field label="Webhook secret" name="wasender_webhook_secret" type="password" autoComplete="off" error={e.wasender_webhook_secret}
+            placeholder={wasenderSaved ? "Saved. Leave empty to keep it" : "From the session's webhook settings"}
+            hint="Generate it in the WasenderAPI session settings and paste it here." />
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-plum">Webhook URL for this clinic</span>
+            <code className="break-all rounded-xl bg-cream px-3 py-2 text-xs text-plum">{webhookUrl}</code>
+            <span className="text-xs text-muted-foreground">Paste it in the WasenderAPI session settings and turn on the messages.received and messages.update events.</span>
+          </div>
+          {wasenderSaved && (
+            <label className="flex items-center gap-2 text-sm text-plum">
+              <input type="checkbox" name="wasender_clear" className="size-4" /> Remove the saved WasenderAPI keys (disconnect)
+            </label>
+          )}
+        </>
+      )}
       <div className="flex justify-end">
         <Button type="submit" disabled={pending} className="h-10 rounded-full px-5">{pending ? "Saving…" : "Save connection"}</Button>
       </div>

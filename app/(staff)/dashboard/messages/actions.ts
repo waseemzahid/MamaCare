@@ -28,9 +28,8 @@ export async function sendReply(_prev: ActionState, fd: FormData): Promise<Actio
     .select("id").single();
   if (error || !row) return { error: ruleErrorMessage(error) };
 
-  const { data: clinic } = await supabase.from("clinics").select("wa_phone_number_id").eq("id", ctx.clinic.id).single();
   const res = await sendAndLog(createAdminClient(), {
-    clinicId: ctx.clinic.id, phoneNumberId: clinic?.wa_phone_number_id ?? null, to: phone,
+    clinicId: ctx.clinic.id, to: phone,
     personId: last?.person_id ?? null, source: "staff", text: body, existingId: row.id,
   });
   revalidatePath("/dashboard/messages");

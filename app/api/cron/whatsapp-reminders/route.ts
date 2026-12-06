@@ -1,11 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { connectionFor } from "@/lib/wa/connection";
 import { sendAndLog, TEMPLATES } from "@/lib/wa/send";
 
 /**
  * Daily (Vercel Cron, 9:00 AM Pakistan time): sends today's pending reminders
- * through the WhatsApp Cloud API for clinics with a connected number, only to
+ * through each clinic's WhatsApp provider (Meta or WasenderAPI), only to
  * patients who opted in. Others stay on the free "Send on WhatsApp" button.
  * Authorization: Bearer CRON_SECRET (Vercel adds it).
  */
@@ -21,11 +22,13 @@ export async function GET(req: NextRequest) {
 
   const db = createAdminClient();
   const today = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10); // Asia/Karachi (UTC+5, no DST)
-  const { data: clinics } = await db.from("clinics").select("id, wa_phone_number_id")
-    .eq("status", "active").not("wa_phone_number_id", "is", null);
+  const { data: clinics } = await db.from("clinics").select("id")
+    .eq("status", "active").eq("wa_connected", true);
 
   let sent = 0, skipped = 0;
   for (const c of clinics ?? []) {
+    const connection = await connectionFor(db, c.id);
+    if (!connection) continue;
     const { data: due } = await db.from("reminders")
       .select("id, person_id, recipient_phone, message, persons!inner(whatsapp_opt_in)")
       .eq("clinic_id", c.id).eq("status", "pending").eq("remind_on", today)
@@ -35,7 +38,7 @@ export async function GET(req: NextRequest) {
         .eq("clinic_id", c.id).eq("reminder_id", r.id);
       if (count) { skipped++; continue; } // already tried today
       const res = await sendAndLog(db, {
-        clinicId: c.id, phoneNumberId: c.wa_phone_number_id, to: r.recipient_phone!, personId: r.person_id,
+        clinicId: c.id, connection, to: r.recipient_phone!, personId: r.person_id,
         source: "reminder", reminderId: r.id, template: { name: TEMPLATES.reminder(), params: [r.message] },
       });
       if (res.status === "sent") {

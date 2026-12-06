@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
@@ -16,7 +17,11 @@ export default defineConfig({
     fileParallelism: false,
     testTimeout: 60_000,
     // Never forward test-account codes to a real inbox during tests.
-    env: { DEV_MAIL_FORWARD_TO: "", WHATSAPP_ACCESS_TOKEN: "", WHATSAPP_SEND_TO_ALL: "" },
+    // Never send real WhatsApp messages either (Meta or WasenderAPI).
+    env: {
+      DEV_MAIL_FORWARD_TO: "", WHATSAPP_ACCESS_TOKEN: "", WHATSAPP_SEND_TO_ALL: "", WHATSAPP_SEND_ALLOWLIST: "",
+      WASENDER_ENABLED: "true", WA_SECRETS_KEY: randomBytes(32).toString("base64"), WASENDER_API_URL: "http://127.0.0.1:9/never",
+    },
     hookTimeout: 180_000,
   },
 });

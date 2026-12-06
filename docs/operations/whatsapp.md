@@ -1,4 +1,4 @@
-# WhatsApp Cloud API and danger alerts (Weeks 13-14)
+# WhatsApp (Meta Cloud API or WasenderAPI) and danger alerts (Weeks 13-14)
 
 ## What works now
 
@@ -9,13 +9,14 @@
   - **Other messages** get a fixed automatic acknowledgement with emergency advice, at most once every 12 hours per number.
 - **Staff replies:** staff can reply within 24 hours of the patient's last message, which is WhatsApp's rule. After that the app asks them to call.
 - **Reminders:** every day at 9:00 AM Pakistan time, pending reminders go out through the API, but only to patients who agreed (the tick box on the patient form). A patient can send **STOP** to turn reminders off and **START** to turn them back on. Everyone else stays on the free "Send on WhatsApp" button.
-- **Super Admin:** each clinic page has a **WhatsApp** box with the connection (Meta Phone number ID) and this month's counts. The **WhatsApp usage** page shows messages sent per clinic against the plan's bundle, and the extra charge. The Super Admin sees counts only, never message text.
+- **Super Admin:** each clinic page has a **WhatsApp** box with the provider switch (Meta or WasenderAPI), the connection and this month's counts. The **WhatsApp usage** page shows messages sent per clinic against the plan's bundle, and the extra charge. The Super Admin sees counts only, never message text.
 
 ## Safety switches
 
 | Setting | Effect |
 |---|---|
-| No `WHATSAPP_ACCESS_TOKEN` | Nothing is sent. Messages are saved with status "not connected". |
+| No `WHATSAPP_ACCESS_TOKEN` (Meta) or no saved keys (WasenderAPI) | Nothing is sent. Messages are saved with status "not connected". |
+| `WASENDER_ENABLED` not `true` | WasenderAPI is off: the Super Admin cannot choose it, and Wasender clinics neither send nor receive. |
 | `WHATSAPP_SEND_ALLOWLIST` | Only these numbers receive messages. Others are saved as "test mode". |
 | `WHATSAPP_SEND_TO_ALL=true` | Everyone can receive messages. Set this only on the paid production project with real, opted-in patients. |
 
@@ -43,3 +44,37 @@ The test project holds fake phone numbers that may belong to real strangers. Nev
 7. Test with your own number in `WHATSAPP_SEND_ALLOWLIST` first.
 
 **Cost:** Meta charges about USD 0.015 per message sent in Pakistan. Messages received from patients are free. Set each clinic's monthly bundle and extra price on its clinic page.
+
+## Provider switch: Meta or WasenderAPI (per clinic)
+
+The Super Admin picks the provider on each clinic page (**WhatsApp** box). Everything after a message arrives is the same for both: danger rules, alerts, the inbox, replies, STOP/START, reminders and clinic separation.
+
+| | Meta Cloud API | WasenderAPI |
+|---|---|---|
+| Kind | Official WhatsApp Business Platform | **Unofficial.** Links a normal WhatsApp number like WhatsApp Web (QR scan) |
+| Setup | Business verification, templates | Scan a QR code; a few minutes |
+| Risk | None from WhatsApp | **WhatsApp can ban the number at any time.** Against WhatsApp's terms; the Design Document says to use only the official API |
+| Cost | About USD 0.015 per message sent | About USD 6 per month per number (WasenderAPI plan) |
+| Use for | Production | **Testing and the pilot only, with legal sign-off before any real patient** |
+
+**WasenderAPI before real patients:** get written legal sign-off, tell the clinic about the ban risk, keep the clinic's normal phone line as the emergency fallback, and plan the move to Meta.
+
+### Connect a clinic through WasenderAPI
+
+1. The server needs `WASENDER_ENABLED=true` and `WA_SECRETS_KEY` (32 random bytes, base64). Keep `WA_SECRETS_KEY` safe: if it is lost, the saved keys must be pasted again.
+2. In wasenderapi.com, create a session for the clinic's number and scan the QR code with that phone.
+3. In the session settings: generate a **Webhook Secret**, set the **Webhook URL** to the one shown on the clinic page (`https://<domain>/api/whatsapp/wasender/<clinic id>`), and turn on **messages.received** and **messages.update**.
+4. On the clinic page choose **WasenderAPI**, then paste the session's **API key** and the **Webhook secret**. Both are encrypted before storage (table `clinic_wa_secrets`, which no signed-in user can read, not even the Super Admin) and are never shown again.
+5. Test with your own number in `WHATSAPP_SEND_ALLOWLIST` first.
+
+How it stays separate: each clinic has its own webhook URL and its own secret. A webhook is accepted only if the secret matches that clinic's saved secret, and the message goes into that clinic only. A clinic on WasenderAPI ignores Meta webhooks, and the reverse.
+
+Limits to know:
+- WasenderAPI has no templates. Reminders and staff alerts go as plain text (`templateText` in `lib/wa/texts.ts`).
+- Paid plans with "account protection" allow 1 message every 5 seconds per number, so a big reminder day can partly fail. Failed reminders are not retried; staff still have the free "Send on WhatsApp" button.
+- Delivery ticks: the docs do not say whether the id in `messages.update` matches the id returned on send. Check this with the first real session.
+
+Try it on the test project (fake data):
+```
+npm run wa:simulate -- --provider wasender --url https://mamacare-pk.vercel.app --to B --secret "<the webhook secret you saved>" --text "pani nikal raha hai"
+```

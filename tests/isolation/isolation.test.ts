@@ -1108,7 +1108,7 @@ describe("billing and dispensary", () => {
     const c = u.dispenserA.client;
     expect((await c.from("stock_batches").update({ qty_left: b!.qty_left - 1 }).eq("id", b!.id)).error?.code).toBe("23514");
     expect((await c.from("stock_batches").update({ qty_received: 999 }).eq("id", b!.id)).error?.code).toBe("23514");
-    const ok = await c.from("stock_batches").update({ qty_left: b!.qty_left - 1, adjust_reason: "Damaged bottle", product_id: PRODUCT_A_IDS[0] })
+    const ok = await c.from("stock_batches").update({ qty_left: b!.qty_left - 1, adjust_reason: `Damaged bottle ${Date.now()}`, product_id: PRODUCT_A_IDS[0] })
       .eq("id", b!.id).select("qty_left, product_id").single();
     expect(ok.data).toMatchObject({ qty_left: b!.qty_left - 1, product_id: PRODUCT_A_IDS[3] });
     expect((await c.from("stock_batches").update({ qty_left: 9999, adjust_reason: "Recount high" }).eq("id", b!.id)).error?.code).toBe("23514");
