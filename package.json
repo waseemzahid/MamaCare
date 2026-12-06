@@ -12,7 +12,10 @@
     "seed": "tsx scripts/seed.ts",
     "db:push": "supabase db push",
     "db:reset": "supabase db reset",
-    "test:only": "vitest run"
+    "test:only": "vitest run",
+    "seed:admins": "tsx scripts/seed-admins.ts",
+    "export:clinic": "tsx scripts/export-clinic.ts",
+    "recover:admin": "tsx scripts/recover-super-admin.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

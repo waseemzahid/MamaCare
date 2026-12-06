@@ -52,3 +52,8 @@ supabase/.branches
 
 .vercel
 .env*
+
+# local secrets and one-time links written by scripts
+*.local.json
+/exports/
+.gpg-tmp-*/

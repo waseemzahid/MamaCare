@@ -13,13 +13,13 @@ MamaCare is web software for maternity and child clinics: patient and family rec
 ## 2. Accounts
 
 - The Clinic Admin (owner) is invited by MamaCare and invites the Clinic's staff. Each person uses their own account and keeps their password secret.
-- The Clinic Admin must use 2-step login.
+- Every sign-in needs a one-time code sent to the staff member's own email. Staff must not share their email inbox or password.
 - The Clinic is responsible for what its staff do in the system and for removing staff who leave.
 
 ## 3. Patient data
 
 - **The Clinic owns all patient data it enters.** MamaCare processes it only on the Clinic's behalf to provide the service, as described in the Privacy Policy.
-- **MamaCare's operators do not access the Clinic's patient records.**
+- **MamaCare's operators do not browse the Clinic's patient records.** We keep encrypted daily backups and restore or export the Clinic's records only when the Clinic Admin asks in writing; each export is logged.
 - The Clinic is responsible for obtaining each patient's consent (MamaCare provides an Urdu/English consent form) and for the accuracy of the records.
 - When the subscription ends, MamaCare gives the Clinic an export of its data and then deletes it as set out in the Privacy Policy.
 

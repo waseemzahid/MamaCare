@@ -8,13 +8,13 @@ Multi-tenant clinic platform for maternity and child care in Pakistan: one recor
 
 | Level | Identity | Scope |
 |---|---|---|
-| Super Admin | Row in `platform_admins` (NOT a staff role). One account, the founder. | Manages clinics, subscriptions, platform audit log. Never reads clinic data. Never sets or sees passwords. |
+| Super Admin | Row in `platform_admins` (NOT a staff role). One account, the founder. | Manages clinics, subscriptions, platform audit log. Never reads clinic data in the app. Holds the encrypted daily backup of all clinics and can export one clinic's records on request with the server-side CLI (`npm run export:clinic`). Never sets or sees passwords. |
 | Clinic Admin (Owner) | `staff.role = 'clinic_admin'` | Everything inside their own clinic. At least one per clinic. Cannot change own plan or suspend clinic. |
-| Doctor, Receptionist, Nurse, Dispenser | `staff.role` | Least privilege inside their own clinic. |
+| Doctor, Receptionist, Nurse, Dispenser, Sonographer, Pharmacist, Cashier, Assistant | `staff.role` | Least privilege inside their own clinic. The Clinic Admin assigns these built-in roles (fixed permissions in `private.can_*` helpers and `lib/auth/guards.ts`). |
 
 - One auth account belongs to exactly one clinic (MVP). Staff working at two clinics use two accounts.
 - Public signup is disabled. All accounts are created by invite (super admin invites Clinic Admin; Clinic Admin invites staff).
-- 2-step login (TOTP) is **required** for the super admin and Clinic Admins (checked server-side as AAL2). Optional for other roles for now.
+- Login is password + a 6-digit **email code** (no authenticator app). Required for the super admin always, and for every staff role unless `LOGIN_CODE_FOR_ALL_ROLES=false` (then Clinic Admin, doctor and pharmacist only). A session that passed the code is a row in `verified_sessions`; `private.is_aal2()` checks that row, so every privileged policy still says "aal2". Codes: HMAC-only storage, 10 min, single use, 5 tries, resend 1/60 s and 5/h, every event in `auth_events`. Super Admin recovery: `npm run recover:admin` (CLI only).
 
 ## Isolation rules (non-negotiable)
 

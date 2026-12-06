@@ -47,3 +47,18 @@ Always restore into a **new, empty** Supabase project, never on top of productio
 5. Delete the decrypted files (`restore/`) when done.
 
 Restore takes about 15 minutes for a small clinic database. Write the date of each drill in the pilot log.
+
+## Exporting one clinic on request
+
+When a Clinic Admin asks in writing for their records (moving systems, offboarding, a lost device), export only that clinic:
+
+```bash
+npm run export:clinic -- <clinic_id> --key backup-public.asc
+```
+
+- Reads every clinic table with the secret key, filtered by that `clinic_id` only.
+- Writes `exports/clinic-<id>-<time>.json.gpg`, encrypted to the backup public key. Plain JSON never touches the disk. `exports/` is gitignored.
+- Logs `clinic_export` in the platform audit log.
+- Decrypt with the private key on the founder's computer only to hand the file to that clinic's admin; then delete local copies.
+
+The Super Admin never browses patient records in the app; backups and exports are the only way platform staff touch clinic data.

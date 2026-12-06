@@ -28,10 +28,11 @@ Goal: 2–3 clinics live on MamaCare under doctor supervision for at least 4 wee
 - [ ] Consent form signed by every patient before her record is entered; signed copies filed at the clinic.
 
 ### Accounts and security
-- [ ] Super admin: 2-step login on, and the **TOTP secret key** (shown as text when 2-step login is set up) written on paper and kept in a safe. This is the offline recovery code; it lets you add the account to a new phone if yours is lost.
-- [ ] Break-glass procedure written down: if the super admin is locked out, the founder removes the factor from `auth.mfa_factors` in the Supabase SQL editor and re-enrolls. Use it only in a real emergency.
+- [ ] Resend account with the sending domain verified (SPF/DKIM). `RESEND_API_KEY`, `EMAIL_FROM` and a fresh random `LOGIN_CODE_SECRET` set in Vercel **production** (see `docs/operations/email-and-printers.md`). One test login code received on a real phone.
+- [ ] Real admin accounts created with `npm run seed:admins` (env-driven); links sent privately; `.admin-links.local.json` deleted afterwards.
+- [ ] Super admin recovery tested once: sign in with the password, then `npm run recover:admin -- <email>` from the founder's computer accepts that sign-in. The secret key stays only on that computer.
 - [ ] Supabase dashboard access limited to the founder (Section 5: "never browse real patient data there").
-- [ ] Each Clinic Admin sets up 2-step login on first sign-in (enforced).
+- [ ] Each Clinic Admin signs in once with the emailed code and knows where to find it (check spam the first time).
 
 ## B. Pilot week 1
 

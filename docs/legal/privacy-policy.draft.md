@@ -27,14 +27,14 @@ We do **not** sell patient data, use it for advertising, or share it with other 
 
 - **Only the Clinic's own staff**, each limited to what their role needs. For example, receptionists cannot see financial reports.
 - **No other clinic** can see it. This is enforced by the database itself and tested on every software update.
-- **MamaCare's administrators do not access patient records.** The platform administrator can manage clinic accounts and subscriptions but has no access to patient data.
+- **MamaCare's administrators do not browse patient records.** The platform administrator manages clinic accounts and subscriptions. The platform keeps an encrypted daily backup of every clinic's records to protect against loss. A clinic's records are restored or exported from that backup only when the Clinic asks in writing (for example, to move to another system or after a device is lost), and every export is logged.
 - **Family members** receive information only as far as the patient allows on her consent form, and she can change this at any time.
 - Service providers that host the system: database and file storage ([Supabase, region]), the web application ([Vercel]). They act on our instructions under their data processing terms.
 - Authorities, only where Pakistani law requires it.
 
 ## 5. Security
 
-Records are separated per clinic, connections are encrypted, staff sign in with their own password, and owners and administrators must use 2-step login. Sensitive actions are recorded in an audit log. Report files are private and opened only through short-lived links. Backups are encrypted.
+Records are separated per clinic, connections are encrypted, staff sign in with their own password, and every sign-in needs a one-time code sent to the staff member's email. Sensitive actions are recorded in an audit log. Report files are private and opened only through short-lived links. Backups are encrypted.
 
 ## 6. How long data is kept
 
