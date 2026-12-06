@@ -112,9 +112,12 @@ async function Profile({ params, searchParams }: Props) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/dashboard/patients" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-plum">
-        <ArrowLeft className="size-4" /> All patients
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link href="/dashboard/patients" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-plum">
+          <ArrowLeft className="size-4" /> All patients
+        </Link>
+        <Link href={`/print/consent/${p.id}`} target="_blank" className="text-sm font-medium text-teal hover:underline">Print consent form (Urdu)</Link>
+      </div>
 
       {born && (
         <div className="flex items-center gap-3 rounded-2xl bg-teal-soft px-5 py-4 text-teal">

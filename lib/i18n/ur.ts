@@ -22,6 +22,7 @@ export const UR: Record<string, string> = {
   "Sign in": "سائن اِن",
   Language: "زبان",
   "Install app": "ایپ انسٹال کریں",
+  "Print consent form (Urdu)": "اجازت نامہ پرنٹ کریں",
   "Clinic Admin (Owner)": "کلینک ایڈمن (مالک)",
   "Clinic Admin (owner)": "کلینک ایڈمن (مالک)",
   Doctor: "ڈاکٹر",
