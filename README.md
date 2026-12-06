@@ -16,9 +16,11 @@ Multi-tenant maternity and child clinic platform. Read [CLAUDE.md](CLAUDE.md) fi
 5. `npm test` seeds fake users and patients and runs the isolation tests.
 6. `npm run dev` and sign in at `/login` (staff) or `/admin/login` (super admin).
 
-Seeded accounts (password = `SEED_USER_PASSWORD`): `superadmin@`, `admin.a@`, `doctor.a@`, `reception.a@`, `nurse.a@`, `dispenser.a@`,
-`admin.b@`, `doctor.b@`, `reception.b@` — all `@mamacare.test`. 2-step login secrets for the super admin
-and Clinic Admins are in `.seed-secrets.local.json` (add the secret to an authenticator app to sign in by hand).
+Seeded accounts (all `@mamacare.test`): `superadmin@`, `admin.a@`, `doctor.a@`, `reception.a@`, `nurse.a@`, `dispenser.a@`,
+`sonographer.a@`, `pharmacist.a@`, `cashier.a@`, `assistant.a@`, `admin.b@`, `doctor.b@`, `reception.b@`. By default they all use
+`SEED_USER_PASSWORD`. For a random password per account run `npm run seed:passwords` then `npm run seed`: this writes
+`.seed-passwords.local.json` (read by the seed and tests) and `login-details.local.txt` (gitignored, never commit).
+The 6-digit login code for these accounts is stored in the `dev_mail_outbox` table (mail to `.test` is never sent).
 
 ## Commands
 

@@ -1,9 +1,9 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { env } from "../../scripts/lib/env";
+import { passwordFor } from "../../scripts/lib/passwords";
 
 export const url = env("NEXT_PUBLIC_SUPABASE_URL");
 const publishableKey = env("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
-const password = env("SEED_USER_PASSWORD");
 
 const noPersist = { auth: { persistSession: false, autoRefreshToken: false } } as const;
 
@@ -31,7 +31,7 @@ function sessionIdOf(accessToken: string): string {
  */
 export async function signIn(email: string, opts: { mfa?: boolean } = {}): Promise<SignedIn> {
   const client = anonClient();
-  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  const { data, error } = await client.auth.signInWithPassword({ email, password: passwordFor(email) });
   if (error || !data.user || !data.session) throw new Error(`sign in ${email}: ${error?.message}`);
   const sessionId = sessionIdOf(data.session.access_token);
   if (opts.mfa) {

@@ -13,6 +13,7 @@
     "db:push": "supabase db push",
     "db:reset": "supabase db reset",
     "test:only": "vitest run",
+    "seed:passwords": "tsx scripts/seed-passwords.ts",
     "seed:admins": "tsx scripts/seed-admins.ts",
     "export:clinic": "tsx scripts/export-clinic.ts",
     "recover:admin": "tsx scripts/recover-super-admin.ts"

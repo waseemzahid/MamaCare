@@ -7,6 +7,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { assertFakeDataTarget, env } from "./lib/env";
+import { passwordFor } from "./lib/passwords";
 import {
   SEED_CLINICS, SEED_CONSENTS, SEED_FAMILIES, SEED_MEDICAL_HISTORY, SEED_PERSONS, SEED_PREGNANCIES,
   SEED_RELATIONSHIPS, SEED_THALASSEMIA, SEED_USERS,
@@ -18,7 +19,6 @@ import {
 
 const url = env("NEXT_PUBLIC_SUPABASE_URL");
 const secretKey = env("SUPABASE_SECRET_KEY");
-const password = env("SEED_USER_PASSWORD");
 assertFakeDataTarget(url);
 
 const admin = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -47,6 +47,7 @@ async function findUserId(email: string): Promise<string | null> {
 }
 
 async function upsertUser(email: string, name: string): Promise<string> {
+  const password = passwordFor(email);
   const existing = await findUserId(email);
   if (existing) {
     check(await admin.auth.admin.updateUserById(existing, { password, email_confirm: true }), `update ${email}`);

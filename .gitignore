@@ -55,5 +55,6 @@ supabase/.branches
 
 # local secrets and one-time links written by scripts
 *.local.json
+*.local.txt
 /exports/
 .gpg-tmp-*/
