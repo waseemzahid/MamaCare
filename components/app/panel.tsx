@@ -18,7 +18,7 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("overflow-hidden rounded-2xl bg-paper ring-1 ring-border", className)}>
+    <section className={cn("overflow-hidden rounded-2xl bg-paper shadow-[0_1px_3px_rgba(11,42,111,0.05)] ring-1 ring-border", className)}>
       {(title || actions) && (
         <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
           <div>

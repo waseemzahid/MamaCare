@@ -13,6 +13,7 @@ import {
   Settings,
   Syringe,
   BellRing,
+  ScanEye,
   UserCog,
   Users,
 } from "lucide-react";
@@ -32,6 +33,7 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Reports: ChartColumn,
   Staff: UserCog,
   Settings: Settings,
+  Ultrasound: ScanEye,
 };
 
 export type NavEntry = { label: string; href?: string; week: number };

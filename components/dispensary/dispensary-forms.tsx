@@ -66,7 +66,7 @@ export function SaleForm({ products }: { products: SaleProduct[] }) {
                 onChange={(ev) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, qty: ev.target.value } : x)))} />
               <span className="hidden text-sm text-ink-soft sm:block">{p ? formatRs(p.price) : "—"}</span>
               <span className="hidden text-sm font-semibold text-plum sm:block">{p ? formatRs(p.price * qty) : "—"}</span>
-              <button type="button" aria-label="Remove line" disabled={lines.length === 1} className="text-ink-soft hover:text-terracotta disabled:opacity-30"
+              <button type="button" aria-label="Remove line" disabled={lines.length === 1} className="text-ink-soft hover:text-danger disabled:opacity-30"
                 onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><X className="size-4" /></button>
             </div>
           );
@@ -192,7 +192,7 @@ export function VoidSaleForm({ saleId }: { saleId: string }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(voidSale, undefined);
   if (state?.ok) return <span className="text-sm font-semibold text-teal">{state.message}</span>;
-  if (!open) return <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)} className="rounded-full text-terracotta">Void sale</Button>;
+  if (!open) return <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)} className="rounded-full text-danger">Void sale</Button>;
   return (
     <form onSubmit={submitKeepingValues(action, "Void this sale? The medicines go back into stock.")} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="sale_id" value={saleId} />

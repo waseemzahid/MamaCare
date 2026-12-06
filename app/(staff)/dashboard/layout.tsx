@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { LogOut } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
+import { PageLoader } from "@/components/brand/page-loader";
 import { StaffNav } from "@/components/app/staff-nav";
 import { InstallAppButton } from "@/components/app/pwa";
 import { LangProvider, T } from "@/components/i18n/lang";
@@ -34,7 +35,7 @@ async function StaffShell({ children }: { children: React.ReactNode }) {
 
   return (
     <LangProvider lang={lang} className="flex min-h-screen flex-col bg-cream lg:flex-row">
-      <aside className="flex flex-col gap-6 bg-sidebar px-4 py-5 text-sidebar-foreground lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:px-5 lg:py-7">
+      <aside className="flex flex-col gap-6 bg-sidebar bg-gradient-to-b from-sidebar to-[#0c3a86] px-4 py-5 text-sidebar-foreground lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:px-5 lg:py-7">
         <div className="flex items-center justify-between lg:block">
           <Logo tone="light" />
           <div className="flex items-center gap-2 lg:hidden">
@@ -86,9 +87,7 @@ function ShellSkeleton() {
   return (
     <div className="flex min-h-screen bg-cream">
       <div className="hidden w-64 bg-sidebar lg:block" />
-      <div className="flex-1 p-10">
-        <div className="h-8 w-64 animate-pulse rounded-lg bg-blush" />
-      </div>
+      <PageLoader className="min-h-screen" />
     </div>
   );
 }

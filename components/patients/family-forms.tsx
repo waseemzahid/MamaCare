@@ -18,7 +18,7 @@ import type { ActionState } from "@/lib/actions";
 import { cn } from "cn";
 
 function Feedback({ state }: { state: ActionState }) {
-  if (state?.error) return <p className="rounded-xl bg-terracotta-soft px-3 py-2 text-sm font-medium text-terracotta">{state.error}</p>;
+  if (state?.error) return <p className="rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-danger">{state.error}</p>;
   if (state?.ok && state.message) return <p className="rounded-xl bg-teal-soft px-3 py-2 text-sm font-medium text-teal">{state.message}</p>;
   return null;
 }

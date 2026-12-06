@@ -51,12 +51,12 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 
 /** Shared layout: plain, readable on phones, no links that sign anyone in. */
 function layout(title: string, code: string, lines: string[]): string {
-  return `<!doctype html><html><body style="margin:0;background:#faf5f0;font-family:Arial,sans-serif;color:#2a1b2e">
+  return `<!doctype html><html><body style="margin:0;background:#f4f7fb;font-family:Arial,sans-serif;color:#0b2a6f">
 <div style="max-width:480px;margin:0 auto;padding:32px 24px">
 <p style="font-weight:bold;font-size:18px;margin:0 0 24px">MamaCare PK</p>
 <h1 style="font-size:20px;margin:0 0 12px">${esc(title)}</h1>
 <p style="font-size:34px;letter-spacing:8px;font-weight:bold;background:#fff;border-radius:12px;padding:16px;text-align:center;margin:16px 0">${esc(code)}</p>
-${lines.map((l) => `<p style="font-size:14px;line-height:1.5;color:#6b5a6e;margin:8px 0">${esc(l)}</p>`).join("")}
+${lines.map((l) => `<p style="font-size:14px;line-height:1.5;color:#55647e;margin:8px 0">${esc(l)}</p>`).join("")}
 </div></body></html>`;
 }
 

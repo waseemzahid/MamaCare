@@ -137,7 +137,7 @@ async function Profile({ params, searchParams }: Props) {
         </div>
       )}
 
-      <section className="flex flex-col gap-5 rounded-3xl bg-plum p-6 text-cream lg:flex-row lg:items-center lg:justify-between">
+      <section className="flex flex-col gap-5 rounded-3xl bg-brand p-6 text-cream lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-4">
           <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-terracotta font-display text-xl font-semibold text-white">
             {initials(p.full_name)}

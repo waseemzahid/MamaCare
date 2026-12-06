@@ -98,7 +98,7 @@ async function Savings({ params, searchParams }: Props) {
                       <p className="text-xs text-ink-soft">
                         Receipt {x.receipt_no} · {formatDate(x.paid_on)} · {x.invoice_id ? <Link href={`/dashboard/billing/invoices/${x.invoice_id}`} className="underline">Used for invoice #{inv?.invoice_no}</Link> : PAYMENT_METHOD_LABEL[x.method]}
                       </p>
-                      {x.voided && <p className="text-xs text-terracotta">Void: {x.voided_reason}</p>}
+                      {x.voided && <p className="text-xs text-danger">Void: {x.voided_reason}</p>}
                     </div>
                     {!x.voided && (
                       <div className="flex items-center gap-3">

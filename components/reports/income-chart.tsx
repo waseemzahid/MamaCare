@@ -8,8 +8,8 @@ import type { IncomeBar } from "@/lib/reports";
 // Validated pair (CVD ΔE ≥ 12, chroma and lightness in band). Orange is below 3:1
 // on paper, so the chart always has a legend, a hover readout and a table view.
 const SERIES = [
-  { key: "billing", label: "Billing", color: "#008571" },
-  { key: "dispensary", label: "Dispensary", color: "#e98a3c" },
+  { key: "billing", label: "Billing", color: "#1546b0" },
+  { key: "dispensary", label: "Dispensary", color: "#0aa58f" },
 ] as const;
 
 const H = 180; // plot height
@@ -87,7 +87,7 @@ export function IncomeChart({ bars, caption, labelEvery = 1 }: { bars: IncomeBar
           </div>
           <svg viewBox={`0 0 100 ${H + TOP + AXIS}`} preserveAspectRatio="none" className="h-56 w-full overflow-visible" role="img" aria-label={caption}>
             {[0, 0.5, 1].map((f) => (
-              <line key={f} x1="0" x2="100" y1={TOP + H - f * H} y2={TOP + H - f * H} stroke="#e7dcd5" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+              <line key={f} x1="0" x2="100" y1={TOP + H - f * H} y2={TOP + H - f * H} stroke="#e6ecf4" strokeWidth="1" vectorEffect="non-scaling-stroke" />
             ))}
             {bars.map((b, i) => {
               const cx = i * slot + slot / 2;

@@ -88,7 +88,7 @@ async function Record({ params, searchParams }: Props) {
         </div>
       )}
 
-      <section className="flex flex-col gap-6 rounded-3xl bg-plum p-6 text-cream">
+      <section className="flex flex-col gap-6 rounded-3xl bg-brand p-6 text-cream">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-sm text-peach">Pregnancy record · {STATUS_LABEL[p.status]}</p>
@@ -107,17 +107,17 @@ async function Record({ params, searchParams }: Props) {
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl bg-plum-800 p-4">
+          <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/10">
             <p className="text-xs tracking-wide text-cream/60 uppercase">Gestational age</p>
             <p className="font-display text-3xl font-semibold text-white">{ga ? formatGa(ga) : active ? "—" : STATUS_LABEL[p.status]}</p>
             {ga && <p className="text-sm text-cream/70">{ga.daysToEdd >= 0 ? `${ga.daysToEdd} days to EDD` : `${-ga.daysToEdd} days past EDD`}</p>}
           </div>
-          <div className="rounded-2xl bg-plum-800 p-4">
+          <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/10">
             <p className="text-xs tracking-wide text-cream/60 uppercase">Working EDD</p>
             <p className="font-display text-3xl font-semibold text-white">{edd ? formatDate(edd) : "—"}</p>
             <p className="text-sm text-cream/70">{source === "ultrasound" ? "From ultrasound" : "From LMP"}</p>
           </div>
-          <div className="rounded-2xl bg-plum-800 p-4 text-sm">
+          <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/10 text-sm">
             <p className="text-xs tracking-wide text-cream/60 uppercase">Dates</p>
             <p className="mt-1">LMP: <span className="font-medium text-white">{p.lmp ? formatDate(p.lmp) : "Not known"}</span></p>
             <p>EDD by LMP: <span className="font-medium text-white">{p.edd_by_lmp ? formatDate(p.edd_by_lmp) : "—"}</span></p>

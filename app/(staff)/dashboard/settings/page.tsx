@@ -48,7 +48,7 @@ async function Settings() {
         </div>
         <ClinicContactForm phone={formatPkPhone(clinic?.phone ?? null)} whatsapp={formatPkPhone(clinic?.whatsapp_number ?? null)} />
       </Panel>
-      <section className="overflow-hidden rounded-2xl bg-plum p-6 text-cream">
+      <section className="overflow-hidden rounded-2xl bg-brand p-6 text-cream">
         <p className="text-xs font-semibold tracking-[0.14em] text-peach uppercase">Your plan</p>
         <p className="mt-1 font-display text-4xl font-semibold capitalize">{sub?.plan ?? "—"}</p>
         {sub && (

@@ -83,7 +83,7 @@ async function Visit({ params, searchParams }: Props) {
         </div>
       )}
 
-      <section className="flex flex-col gap-5 rounded-3xl bg-plum p-6 text-cream">
+      <section className="flex flex-col gap-5 rounded-3xl bg-brand p-6 text-cream">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-sm text-peach">Visit · {formatDate(v.visit_date)}{ga ? ` · ${ga}` : ""}</p>
@@ -99,7 +99,7 @@ async function Visit({ params, searchParams }: Props) {
         {vitals.length > 0 ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             {vitals.map((x) => (
-              <div key={x.label} className="rounded-2xl bg-plum-800 p-3">
+              <div key={x.label} className="rounded-2xl bg-white/10 p-3 ring-1 ring-white/10">
                 <p className="text-xs text-cream/60">{x.label}</p>
                 <p className="font-display text-2xl font-semibold text-white">{String(x.value)} <span className="text-xs font-normal text-cream/60">{x.unit}</span></p>
               </div>

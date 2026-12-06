@@ -96,7 +96,7 @@ export function InvoiceForm({ patients, personId, packages }: { patients?: Optio
               placeholder="e.g. Normal delivery package" aria-label="Item" className="h-11 bg-white" autoComplete="off" />
             <Input name="item_qty" value={r.qty} onChange={(ev) => update(r.key, { qty: ev.target.value })} inputMode="numeric" aria-label="Quantity" className="h-11 bg-white" />
             <Input name="item_price" value={r.price} onChange={(ev) => update(r.key, { price: ev.target.value })} inputMode="numeric" placeholder="Price (Rs)" aria-label="Price" className="h-11 bg-white" />
-            <button type="button" aria-label="Remove item" className="text-ink-soft hover:text-terracotta disabled:opacity-30"
+            <button type="button" aria-label="Remove item" className="text-ink-soft hover:text-danger disabled:opacity-30"
               disabled={rows.length === 1} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><X className="size-4" /></button>
           </div>
         ))}

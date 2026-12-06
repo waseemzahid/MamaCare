@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageLoader } from "@/components/brand/page-loader";
 import Link from "next/link";
 import { LogOut, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
@@ -8,7 +9,7 @@ import { requirePlatformAdmin } from "@/lib/auth/dal";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-cream"><div className="h-16 bg-plum" /></div>}>
+    <Suspense fallback={<div className="flex min-h-screen flex-col bg-cream"><div className="h-16 bg-brand" /><PageLoader /></div>}>
       <AdminShell>{children}</AdminShell>
     </Suspense>
   );
@@ -18,11 +19,11 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
   const admin = await requirePlatformAdmin();
   return (
     <div className="flex min-h-screen flex-col bg-cream">
-      <header className="bg-plum text-cream">
+      <header className="bg-brand text-cream">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <div className="flex items-center gap-4">
             <Link href="/admin"><Logo tone="light" /></Link>
-            <span className="hidden rounded-full bg-plum-700 px-3 py-1 text-xs font-semibold tracking-wide text-peach sm:inline">
+            <span className="hidden rounded-full bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-peach sm:inline">
               ADMIN
             </span>
           </div>
@@ -32,7 +33,7 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
             </span>
             <form action={signOut}>
               <input type="hidden" name="portal" value="admin" />
-              <button type="submit" className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-cream/80 hover:bg-plum-700 hover:text-white">
+              <button type="submit" className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-cream/80 hover:bg-white/10 hover:text-white">
                 <LogOut className="size-4" /> Sign out
               </button>
             </form>

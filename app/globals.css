@@ -9,22 +9,32 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-dm-sans);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-heading: var(--font-fraunces);
-  /* MamaCare brand palette (from the Product Overview deck) */
-  --color-plum: #2a1b2e;
-  --color-plum-800: #3a2740;
-  --color-plum-700: #4d3755;
-  --color-terracotta: #b5452f;
-  --color-terracotta-soft: #f6ddd4;
-  --color-peach: #efa48a;
-  --color-cream: #faf5f0;
-  --color-blush: #f3e4dd;
-  --color-paper: #fffcf8;
-  --color-teal: #2d6b62;
-  --color-teal-soft: #d6ebe5;
-  --color-amber-soft: #f8e8c6;
+  --font-heading: var(--font-nunito);
+  /* MamaCare brand palette, taken from the logo (navy -> teal -> aqua).
+     Token names are historical; what each one means:
+       plum*        navy ink, headings, dark surfaces (sidebar, hero)
+       terracotta   accent blue (eyebrows, icons, patient numbers)
+       peach        aqua highlight on dark surfaces
+       teal         brand teal-green (links, success)
+       cream/blush/paper  page background / soft fill / cards
+       danger       errors, void, out of stock (never the accent) */
+  --color-plum: #0b2a6f;
+  --color-plum-800: #10378c;
+  --color-plum-700: #1a4aa8;
+  --color-terracotta: #1f5fd6;
+  --color-terracotta-soft: #e3ecfc;
+  --color-peach: #5ee6d3;
+  --color-cream: #f4f7fb;
+  --color-blush: #e8eff8;
+  --color-paper: #ffffff;
+  --color-teal: #067d71;
+  --color-teal-soft: #d8f4ed;
+  --color-aqua: #1ae0d4;
+  --color-danger: #c2362b;
+  --color-danger-soft: #fde5e2;
+  --color-amber-soft: #fbefd2;
   --color-amber-ink: #85570f;
-  --color-ink-soft: #6b5a6e;
+  --color-ink-soft: #55647e;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -64,38 +74,49 @@
 }
 
 :root {
-  --background: #faf5f0;
-  --foreground: #2a1b2e;
-  --card: #fffcf8;
-  --card-foreground: #2a1b2e;
-  --popover: #fffcf8;
-  --popover-foreground: #2a1b2e;
-  --primary: #2d6b62;
+  --background: #f4f7fb;
+  --foreground: #0b2a6f;
+  --card: #ffffff;
+  --card-foreground: #0b2a6f;
+  --popover: #ffffff;
+  --popover-foreground: #0b2a6f;
+  --primary: #1546b0;
   --primary-foreground: #ffffff;
-  --secondary: #f3e4dd;
-  --secondary-foreground: #2a1b2e;
-  --muted: #f3ebe5;
-  --muted-foreground: #6b5a6e;
-  --accent: #f6ddd4;
-  --accent-foreground: #2a1b2e;
-  --destructive: #b3261e;
-  --border: #eaddd5;
-  --input: #e2d3ca;
-  --ring: #2d6b62;
-  --chart-1: #b5452f;
-  --chart-2: #2d6b62;
-  --chart-3: #efa48a;
-  --chart-4: #4d3755;
+  --secondary: #e8eff8;
+  --secondary-foreground: #0b2a6f;
+  --muted: #eef3f9;
+  --muted-foreground: #55647e;
+  --accent: #e3ecfc;
+  --accent-foreground: #0b2a6f;
+  --destructive: #c2362b;
+  --border: #e1e8f2;
+  --input: #d3dcea;
+  --ring: #1f5fd6;
+  --chart-1: #1f5fd6;
+  --chart-2: #067d71;
+  --chart-3: #5ee6d3;
+  --chart-4: #0b2a6f;
   --chart-5: #c9a227;
   --radius: 0.75rem;
-  --sidebar: #2a1b2e;
-  --sidebar-foreground: #f3e9ef;
-  --sidebar-primary: #efa48a;
-  --sidebar-primary-foreground: #2a1b2e;
-  --sidebar-accent: #3a2740;
+  --sidebar: #0b2a6f;
+  --sidebar-foreground: #e6eefb;
+  --sidebar-primary: #5ee6d3;
+  --sidebar-primary-foreground: #0b2a6f;
+  --sidebar-accent: #10378c;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #3a2740;
-  --sidebar-ring: #efa48a;
+  --sidebar-border: #10378c;
+  --sidebar-ring: #5ee6d3;
+}
+
+/* Brand gradient (logo: navy -> blue -> teal) for hero panels and the sidebar. */
+@utility bg-brand {
+  background-image: linear-gradient(135deg, #0b2a6f 0%, #123f9c 55%, #0b7f86 100%);
+}
+@utility text-brand {
+  background-image: linear-gradient(90deg, #0b2a6f, #1546b0 45%, #0aa58f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .dark {
@@ -144,8 +165,8 @@
     -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3, .font-display {
-    font-family: var(--font-fraunces), Georgia, serif;
-    letter-spacing: -0.01em;
+    font-family: var(--font-nunito), var(--font-dm-sans), system-ui, sans-serif;
+    letter-spacing: -0.015em;
   }
 }
 /* Urdu (Week 11): Nastaliq needs taller lines; no letter-spacing or uppercase. */
@@ -154,7 +175,7 @@
   line-height: 2;
 }
 [lang="ur"] :is(h1, h2, h3, .font-display) {
-  font-family: var(--font-urdu), var(--font-fraunces), serif;
+  font-family: var(--font-urdu), var(--font-nunito), sans-serif;
   line-height: 1.9;
 }
 [lang="ur"] .uppercase {

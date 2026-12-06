@@ -4,7 +4,7 @@ import { cn } from "cn";
 const TONES = {
   success: "bg-teal-soft text-teal",
   warning: "bg-amber-soft text-amber-ink",
-  danger: "bg-terracotta-soft text-terracotta",
+  danger: "bg-danger-soft text-danger",
   neutral: "bg-muted text-muted-foreground",
   plum: "bg-plum text-cream",
 } as const;

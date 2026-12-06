@@ -66,7 +66,7 @@ async function Report({ params, searchParams }: Props) {
         </div>
       )}
 
-      <section className="flex flex-col gap-3 rounded-3xl bg-plum p-6 text-cream sm:flex-row sm:items-start sm:justify-between">
+      <section className="flex flex-col gap-3 rounded-3xl bg-brand p-6 text-cream sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-sm text-peach"><span className="font-mono">{reportNo(r.report_no)}</span> · <Tx>{STUDY_LABEL[r.study_type]}</Tx> · {formatDate(r.scan_date)}</p>
           <h1 className="text-2xl font-semibold text-white sm:text-3xl">

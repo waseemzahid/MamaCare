@@ -86,7 +86,7 @@ export function OwnerInvite({ clinicId, clinicName }: { clinicId: string; clinic
 const STATUS_ACTIONS = {
   active: { label: "Reactivate clinic", icon: Play, confirm: "Reactivate this clinic? Its staff can sign in again.", className: "bg-teal text-white hover:bg-teal/90" },
   suspended: { label: "Suspend clinic", icon: Pause, confirm: "Suspend this clinic? Its staff will be signed out of all data immediately. Records are kept.", className: "bg-amber-soft text-amber-ink hover:bg-amber-soft/80" },
-  offboarded: { label: "Offboard clinic", icon: Archive, confirm: "Offboard this clinic? Nobody from it can sign in. Records are kept, and only you can reverse this.", className: "bg-terracotta-soft text-terracotta hover:bg-terracotta-soft/80" },
+  offboarded: { label: "Offboard clinic", icon: Archive, confirm: "Offboard this clinic? Nobody from it can sign in. Records are kept, and only you can reverse this.", className: "bg-danger-soft text-danger hover:bg-danger-soft/80" },
 } as const;
 
 export function StatusActions({ clinicId, current }: { clinicId: string; current: string }) {

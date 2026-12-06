@@ -180,7 +180,7 @@ export function SharePanel({ reportId, clinic, hasLink }: { reportId: string; cl
       {hasLink && !state?.url && (
         <form action={revoke}>
           <input type="hidden" name="id" value={reportId} />
-          <Button type="submit" variant="ghost" disabled={revoking} className="h-9 rounded-full px-3 text-sm text-terracotta">{t("Stop the current link")}</Button>
+          <Button type="submit" variant="ghost" disabled={revoking} className="h-9 rounded-full px-3 text-sm text-danger">{t("Stop the current link")}</Button>
           {revokeState?.message && <span className="text-sm text-teal">{t(revokeState.message)}</span>}
         </form>
       )}

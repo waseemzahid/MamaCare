@@ -2,8 +2,8 @@
 
 import { useId, useMemo, useRef, useState } from "react";
 
-// Validated (dataviz validate_palette.js, light, surface #fffcf8): all checks pass.
-export const SERIES_COLORS = ["#b5452f", "#3f6fb0"] as const;
+// Brand pair, validated (dataviz validate_palette.js, light, surface #ffffff): all checks pass.
+export const SERIES_COLORS = ["#1546b0", "#0aa58f"] as const;
 
 export type Series = { key: string; label: string; unit?: string };
 export type Point = { x: string; label: string } & Record<string, number | string | null>;
@@ -106,8 +106,8 @@ export function LineChart({
           <title id={`${id}-t`}>{title}</title>
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke="#ece3dc" strokeWidth={1} />
-              <text x={pad.left - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#6b5a6e">{fmt(t)}</text>
+              <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke="#e6ecf4" strokeWidth={1} />
+              <text x={pad.left - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#55647e">{fmt(t)}</text>
             </g>
           ))}
           {references.map((r) => (
@@ -118,10 +118,10 @@ export function LineChart({
           ))}
           {data.map((d, i) =>
             data.length <= 8 || i % Math.ceil(data.length / 8) === 0 || i === last ? (
-              <text key={d.x + i} x={x(i)} y={height - 8} textAnchor="middle" fontSize={11} fill="#6b5a6e">{d.label}</text>
+              <text key={d.x + i} x={x(i)} y={height - 8} textAnchor="middle" fontSize={11} fill="#55647e">{d.label}</text>
             ) : null,
           )}
-          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={pad.top} y2={pad.top + innerH} stroke="#6b5a6e" strokeWidth={1} opacity={0.5} />}
+          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={pad.top} y2={pad.top + innerH} stroke="#55647e" strokeWidth={1} opacity={0.5} />}
           {series.map((s, si) => {
             const pts = data.map((d, i) => (typeof d[s.key] === "number" ? [x(i), y(d[s.key] as number)] : null)).filter(Boolean) as number[][];
             const lastIdx = [...data.keys()].reverse().find((i) => typeof data[i][s.key] === "number");
@@ -132,11 +132,11 @@ export function LineChart({
                 )}
                 {data.map((d, i) =>
                   typeof d[s.key] === "number" && (i === lastIdx || i === hover || pts.length === 1) ? (
-                    <circle key={i} cx={x(i)} cy={y(d[s.key] as number)} r={4.5} fill={SERIES_COLORS[si]} stroke="#fffcf8" strokeWidth={2} />
+                    <circle key={i} cx={x(i)} cy={y(d[s.key] as number)} r={4.5} fill={SERIES_COLORS[si]} stroke="#ffffff" strokeWidth={2} />
                   ) : null,
                 )}
                 {lastIdx !== undefined && (
-                  <text x={x(lastIdx) + 9} y={y(data[lastIdx][s.key] as number) + 4} fontSize={11} fontWeight={600} fill="#2a1b2e">
+                  <text x={x(lastIdx) + 9} y={y(data[lastIdx][s.key] as number) + 4} fontSize={11} fontWeight={600} fill="#0b2a6f">
                     {fmt(data[lastIdx][s.key] as number)}
                   </text>
                 )}

@@ -73,9 +73,9 @@ async function Stock({ searchParams }: { searchParams: Search }) {
                         <p className="text-xs text-ink-soft">{PRODUCT_FORM_LABEL[p.form]}{p.generic_name ? ` · ${p.generic_name}` : ""}{!p.active ? " · not on sale" : ""}</p>
                       </td>
                       <td className="px-2 py-2.5 text-right text-ink-soft">{formatRs(p.sale_price)}</td>
-                      <td className={cn("px-2 py-2.5 text-right font-semibold", p.qty === 0 ? "text-terracotta" : low ? "text-amber-ink" : "text-plum")}>
+                      <td className={cn("px-2 py-2.5 text-right font-semibold", p.qty === 0 ? "text-danger" : low ? "text-amber-ink" : "text-plum")}>
                         {p.qty} <span className="text-xs font-normal text-ink-soft">{p.unit}</span>
-                        {p.expiredQty > 0 && <p className="text-xs font-medium text-terracotta">{p.expiredQty} expired</p>}
+                        {p.expiredQty > 0 && <p className="text-xs font-medium text-danger">{p.expiredQty} expired</p>}
                       </td>
                       <td className="px-5 py-2.5">
                         {p.nextExpiry && state ? <span className="flex items-center gap-2">{formatDate(p.nextExpiry)}{state !== "ok" && <StatusChip tone={EXPIRY_TONE[state]}>{EXPIRY_LABEL[state]}</StatusChip>}</span> : <span className="text-ink-soft">—</span>}

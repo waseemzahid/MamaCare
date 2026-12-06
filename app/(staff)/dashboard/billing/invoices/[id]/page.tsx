@@ -99,7 +99,7 @@ async function Invoice({ params, searchParams }: Props) {
               </tfoot>
             </table>
             {inv.notes && <p className="border-t border-border px-5 py-3 text-sm text-ink-soft">{inv.notes}</p>}
-            {inv.status === "cancelled" && <p className="border-t border-border px-5 py-3 text-sm text-terracotta">Cancelled: {inv.cancelled_reason}</p>}
+            {inv.status === "cancelled" && <p className="border-t border-border px-5 py-3 text-sm text-danger">Cancelled: {inv.cancelled_reason}</p>}
           </Panel>
 
           {plan.length > 0 && (
@@ -127,7 +127,7 @@ async function Invoice({ params, searchParams }: Props) {
                     <div>
                       <p className={cn("font-medium text-plum", pay.voided && "line-through")}>{formatRs(pay.amount)}</p>
                       <p className="text-xs text-ink-soft">Receipt {pay.receipt_no} · {formatDate(pay.paid_on)} · {PAYMENT_METHOD_LABEL[pay.method]}{pay.reference ? ` · ${pay.reference}` : ""}</p>
-                      {pay.voided && <p className="text-xs text-terracotta">Void: {pay.voided_reason}</p>}
+                      {pay.voided && <p className="text-xs text-danger">Void: {pay.voided_reason}</p>}
                     </div>
                     {!pay.voided && (
                       <div className="flex items-center gap-3">

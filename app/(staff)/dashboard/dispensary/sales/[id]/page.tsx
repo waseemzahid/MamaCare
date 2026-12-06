@@ -74,7 +74,7 @@ async function SaleDetail({ params, searchParams }: Props) {
             <tr><td colSpan={4} className="px-5 py-3 text-right font-semibold text-plum">Total</td><td className="px-5 py-3 text-right font-display text-xl font-semibold text-plum">{formatRs(sale.total)}</td></tr>
           </tfoot>
         </table>
-        {sale.status === "voided" && <p className="border-t border-border px-5 py-3 text-sm text-terracotta">Void: {sale.voided_reason}</p>}
+        {sale.status === "voided" && <p className="border-t border-border px-5 py-3 text-sm text-danger">Void: {sale.voided_reason}</p>}
       </Panel>
       {isAdmin(ctx) && sale.status === "completed" && (
         <Panel title="Void" description="For a sale entered by mistake or returned. The medicines go back into stock."><VoidSaleForm saleId={sale.id} /></Panel>

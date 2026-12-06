@@ -64,7 +64,7 @@ async function Dispensary() {
               {low.slice(0, 15).map((p) => (
                 <li key={p.id} className="flex items-center justify-between px-5 py-2.5 text-sm">
                   <Link href={`/dashboard/dispensary/products/${p.id}`} className="font-medium text-plum hover:underline">{productLabel(p)}</Link>
-                  <span className={cn("font-semibold", p.stock === 0 ? "text-terracotta" : "text-amber-ink")}>{p.stock === 0 ? "Out of stock" : `${units(p.stock, p.unit)} left`}</span>
+                  <span className={cn("font-semibold", p.stock === 0 ? "text-danger" : "text-amber-ink")}>{p.stock === 0 ? "Out of stock" : `${units(p.stock, p.unit)} left`}</span>
                 </li>
               ))}
             </ul>
