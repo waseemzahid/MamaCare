@@ -160,6 +160,16 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Hand cursor on everything clickable (Tailwind v4 resets buttons to the arrow). */
+  a[href], button:not(:disabled), [role="button"]:not([aria-disabled="true"]), [role="tab"], [role="menuitem"], [role="option"],
+  summary, select:not(:disabled), label[for], label:has(> input[type="checkbox"]), label:has(> input[type="radio"]),
+  input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled), input[type="file"]:not(:disabled),
+  input[type="submit"]:not(:disabled), input[type="button"]:not(:disabled), input[type="date"]:not(:disabled)::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+  button:disabled, [aria-disabled="true"], select:disabled, input:disabled {
+    cursor: not-allowed;
+  }
   html {
     @apply font-sans;
     -webkit-font-smoothing: antialiased;
