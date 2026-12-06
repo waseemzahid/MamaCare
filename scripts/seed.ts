@@ -60,12 +60,6 @@ async function upsertUser(email: string, name: string): Promise<string> {
   return created.user.id;
 }
 
-/** Login is by emailed code now: remove any authenticator factors left from before. */
-async function removeTotpFactors(userId: string) {
-  const { factors } = must(await admin.auth.admin.mfa.listFactors({ userId }), "listFactors");
-  for (const f of factors) check(await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId }), "deleteFactor");
-}
-
 async function main() {
   console.log(`Seeding FAKE data into ${new URL(url).host}`);
 
@@ -98,7 +92,6 @@ async function main() {
         `upsert staff ${u.email}`,
       );
     }
-    await removeTotpFactors(userId);
     // Fresh sign-in state for the FAKE account (codes, remembered devices), so tests start clean.
     check(await admin.from("login_codes").delete().eq("user_id", userId), "clear login codes");
     check(await admin.from("trusted_devices").delete().eq("user_id", userId), "clear trusted devices");

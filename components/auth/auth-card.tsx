@@ -40,7 +40,7 @@ export function AuthCard({
           </h1>
           <ul className="flex flex-col gap-3 text-sm text-cream/80">
             <li className="flex items-center gap-3"><Building2 className="size-4 text-peach" /> Each clinic&apos;s records stay inside that clinic</li>
-            <li className="flex items-center gap-3"><ShieldCheck className="size-4 text-peach" /> Every sign-in confirmed with an emailed code</li>
+            <li className="flex items-center gap-3"><ShieldCheck className="size-4 text-peach" /> Every sign-in confirmed with an authenticator code</li>
             <li className="flex items-center gap-3"><Lock className="size-4 text-peach" /> Every sensitive action is written to an audit log</li>
           </ul>
         </div>

@@ -159,8 +159,8 @@ export async function checkCode(opts: {
   return { ok: true };
 }
 
-/** Marks a session as having passed the email code (or a remembered device). */
-export async function verifySession(userId: string, sessionId: string, method: "email_code" | "trusted_device" | "recovery") {
+/** Marks a session as having passed the second step (authenticator, email code or a remembered device). */
+export async function verifySession(userId: string, sessionId: string, method: "email_code" | "authenticator" | "trusted_device" | "recovery") {
   const { error } = await createAdminClient().from("verified_sessions")
     .upsert({ session_id: sessionId, user_id: userId, method }, { onConflict: "session_id", ignoreDuplicates: true });
   if (error) throw new Error("Could not finish signing in. Please sign in again.");

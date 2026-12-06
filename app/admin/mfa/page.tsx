@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/auth/auth-card";
-import { EmailCodeForm } from "@/components/auth/email-code-form";
+import { SecondStep } from "@/components/auth/second-step";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { codePageState } from "@/lib/auth/code-page";
 import { isPlatformAdmin, requireSignedIn, sessionVerified } from "@/lib/auth/dal";
@@ -10,7 +10,7 @@ type Props = { searchParams: Promise<{ e?: string }> };
 
 export default function AdminCodePage(props: Props) {
   return (
-    <AuthCard variant="admin" title="Check your email" description="Enter the login code we just emailed you.">
+    <AuthCard variant="admin" title="2-step login" description="Enter the 6-digit code from your authenticator app.">
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <AdminCode {...props} />
       </Suspense>
@@ -26,7 +26,7 @@ async function AdminCode({ searchParams }: Props) {
   const { e } = await searchParams;
   return (
     <div className="flex flex-col gap-4">
-      <EmailCodeForm {...s} autoSend={s.autoSend && e !== "send"} sendFailed={e === "send"} />
+      <SecondStep email={{ ...s, autoSend: s.autoSend && e !== "send", sendFailed: e === "send" }} startWithEmail={e === "send" || !s.autoSend} />
       <SignOutButton portal="admin" full />
     </div>
   );

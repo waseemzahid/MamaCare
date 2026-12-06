@@ -1,18 +1,18 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/auth/auth-card";
-import { EmailCodeForm } from "@/components/auth/email-code-form";
+import { SecondStep } from "@/components/auth/second-step";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { codePageState } from "@/lib/auth/code-page";
 import { isPlatformAdmin, requireSignedIn, sessionVerified } from "@/lib/auth/dal";
 
-export const metadata = { title: "Login code" };
+export const metadata = { title: "2-step login" };
 
 type Props = { searchParams: Promise<{ e?: string }> };
 
 export default function StaffCodePage(props: Props) {
   return (
-    <AuthCard title="Check your email" description="Enter the login code we just emailed you.">
+    <AuthCard title="2-step login" description="Enter the 6-digit code from your authenticator app.">
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <StaffCode {...props} />
       </Suspense>
@@ -28,7 +28,7 @@ async function StaffCode({ searchParams }: Props) {
   const { e } = await searchParams;
   return (
     <div className="flex flex-col gap-4">
-      <EmailCodeForm {...s} autoSend={s.autoSend && e !== "send"} sendFailed={e === "send"} />
+      <SecondStep email={{ ...s, autoSend: s.autoSend && e !== "send", sendFailed: e === "send" }} startWithEmail={e === "send" || !s.autoSend} />
       <SignOutButton full />
     </div>
   );

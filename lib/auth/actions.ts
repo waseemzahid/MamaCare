@@ -75,15 +75,35 @@ async function login(formData: FormData, portal: "staff" | "admin"): Promise<Log
     redirect(home);
   }
 
-  try {
-    await issueCode({ userId, email, purpose: "login", sessionId, meta: m });
-  } catch {
-    redirect(`${codePage}?e=send`);
-  }
+  // Step 2 page: authenticator app first; the emailed code is sent only on request.
   redirect(codePage);
 }
 
-/** Step 2: the 6-digit code from the email. */
+async function rememberIfAsked(userId: string, remember: boolean, m: Meta) {
+  if (!remember || !trustedDevicesAllowed()) return;
+  const { token, maxAge } = await rememberDevice(userId, m);
+  (await cookies()).set(deviceCookieName(userId), token, {
+    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge,
+  });
+}
+
+/**
+ * Step 2 with the authenticator app. The browser verified the TOTP code with
+ * Supabase, which upgraded this session's token to aal2; the server checks
+ * that verified claim before marking the session as verified.
+ */
+export async function confirmAuthenticator(remember: boolean): Promise<{ error?: string; to?: string }> {
+  const claims = await getClaims();
+  if (!claims?.session_id) return { to: "/login" };
+  if (claims.aal !== "aal2") return { error: "That code did not work. Please try again." };
+  const m = await meta();
+  await verifySession(claims.sub, claims.session_id, "authenticator");
+  await logAuthEvent("authenticator_ok", { userId: claims.sub, email: claims.email }, m);
+  await rememberIfAsked(claims.sub, remember, m);
+  return { to: (await isPlatformAdmin(claims.sub)) ? "/admin" : "/dashboard" };
+}
+
+/** Step 2 (fallback): the 6-digit code from the email. */
 export async function verifyLoginCode(_prev: CodeState, formData: FormData): Promise<CodeState> {
   const claims = await getClaims();
   if (!claims?.session_id) redirect("/login");
@@ -95,12 +115,7 @@ export async function verifyLoginCode(_prev: CodeState, formData: FormData): Pro
   await verifySession(claims.sub, claims.session_id, "email_code");
   await logAuthEvent("code_ok", { userId: claims.sub, email: claims.email }, m);
 
-  if (formData.get("remember") === "on" && trustedDevicesAllowed()) {
-    const { token, maxAge } = await rememberDevice(claims.sub, m);
-    (await cookies()).set(deviceCookieName(claims.sub), token, {
-      httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge,
-    });
-  }
+  await rememberIfAsked(claims.sub, formData.get("remember") === "on", m);
   redirect((await isPlatformAdmin(claims.sub)) ? "/admin" : "/dashboard");
 }
 

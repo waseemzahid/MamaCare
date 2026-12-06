@@ -20,7 +20,7 @@ Seeded accounts (all `@mamacare.test`): `superadmin@`, `admin.a@`, `doctor.a@`, 
 `sonographer.a@`, `pharmacist.a@`, `cashier.a@`, `assistant.a@`, `admin.b@`, `doctor.b@`, `reception.b@`. By default they all use
 `SEED_USER_PASSWORD`. For a random password per account run `npm run seed:passwords` then `npm run seed`: this writes
 `.seed-passwords.local.json` (read by the seed and tests) and `login-details.local.txt` (gitignored, never commit).
-The 6-digit login code for these accounts is stored in the `dev_mail_outbox` table (mail to `.test` is never sent).
+Step 2 of sign-in is an authenticator app (scan the QR code on first sign-in). "Email me a code instead" also works: for `.test` accounts the code is stored in `dev_mail_outbox` and copied to `DEV_MAIL_FORWARD_TO` if set. Lost phone: `npm run reset:authenticator -- <email>`.
 
 ## Commands
 

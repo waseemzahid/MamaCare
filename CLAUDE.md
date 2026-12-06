@@ -14,7 +14,7 @@ Multi-tenant clinic platform for maternity and child care in Pakistan: one recor
 
 - One auth account belongs to exactly one clinic (MVP). Staff working at two clinics use two accounts.
 - Public signup is disabled. All accounts are created by invite (super admin invites Clinic Admin; Clinic Admin invites staff).
-- Login is password + a 6-digit **email code** (no authenticator app). Required for the super admin always, and for every staff role unless `LOGIN_CODE_FOR_ALL_ROLES=false` (then Clinic Admin, doctor and pharmacist only). A session that passed the code is a row in `verified_sessions`; `private.is_aal2()` checks that row, so every privileged policy still says "aal2". Codes: HMAC-only storage, 10 min, single use, 5 tries, resend 1/60 s and 5/h, every event in `auth_events`. Super Admin recovery: `npm run recover:admin` (CLI only).
+- Login is password + a 6-digit code from an **authenticator app** (TOTP via Supabase MFA; QR setup on first sign-in), with an emailed code as the fallback ("Email me a code instead"). Required for the super admin always, and for every staff role unless `LOGIN_CODE_FOR_ALL_ROLES=false` (then Clinic Admin, doctor and pharmacist only). A session that passed either step is a row in `verified_sessions` (the authenticator step is recorded only after the server sees an aal2 JWT); `private.is_aal2()` checks that row, so every privileged policy still says "aal2". Email codes: HMAC-only storage, 10 min, single use, 5 tries, resend 1/60 s and 5/h, every event in `auth_events`. Lost phone: `npm run reset:authenticator -- <email>`. Super Admin recovery: `npm run recover:admin` (CLI only).
 
 ## Isolation rules (non-negotiable)
 
