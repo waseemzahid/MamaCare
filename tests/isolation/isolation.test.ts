@@ -1092,3 +1092,45 @@ describe("billing and dispensary", () => {
     expect((await u.receptionA.client.rpc("generate_my_reminders")).data).toBe(1);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Week 11: reports (invoker function; RLS decides what is summed)
+// ---------------------------------------------------------------------------
+describe("reports", () => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - 400 * 86_400_000).toISOString().slice(0, 10);
+  type Row = { billing: number; dispensary: number };
+  const totals = (rows: Row[] | null) => ({
+    billing: (rows ?? []).reduce((s, r) => s + Number(r.billing), 0),
+    dispensary: (rows ?? []).reduce((s, r) => s + Number(r.dispensary), 0),
+  });
+  async function truth(clinicId: string) {
+    const pays = (await service.from("payments").select("amount").eq("clinic_id", clinicId).eq("voided", false).neq("method", "savings").gte("paid_on", from)).data ?? [];
+    const sales = (await service.from("sales").select("total").eq("clinic_id", clinicId).eq("status", "completed")).data ?? [];
+    return { billing: pays.reduce((s, p) => s + p.amount, 0), dispensary: sales.reduce((s, x) => s + Number(x.total), 0) };
+  }
+
+  it("each Clinic Admin sums only their own clinic's income, exactly", async () => {
+    const a = await u.adminA.client.rpc("report_income", { p_from: from, p_to: today });
+    expect(a.error).toBeNull();
+    expect(totals(a.data)).toEqual(await truth(CLINIC_A_ID));
+    expect(totals(a.data).billing).toBeGreaterThan(0);
+    const b = await u.adminB.client.rpc("report_income", { p_from: from, p_to: today });
+    expect(b.error).toBeNull();
+    expect(totals(b.data)).toEqual(await truth(CLINIC_B_ID));
+  });
+
+  it("roles without the underlying data, the super admin and anonymous callers get nothing", async () => {
+    for (const who of ["doctorA", "nurseA", "adminAAal1", "superAdmin", "doctorB"] as const) {
+      const r = await u[who].client.rpc("report_income", { p_from: from, p_to: today });
+      expect(r.error, who).toBeNull();
+      expect(totals(r.data), who).toEqual({ billing: 0, dispensary: 0 });
+    }
+    // Receptionist sees billing only (as on the billing page); dispenser sees sales only.
+    const rec = totals((await u.receptionA.client.rpc("report_income", { p_from: from, p_to: today })).data);
+    expect(rec.dispensary).toBe(0);
+    const disp = totals((await u.dispenserA.client.rpc("report_income", { p_from: from, p_to: today })).data);
+    expect(disp.billing).toBe(0);
+    expect((await anonClient().rpc("report_income", { p_from: from, p_to: today })).error).not.toBeNull();
+  });
+});
