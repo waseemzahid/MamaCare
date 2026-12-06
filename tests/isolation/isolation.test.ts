@@ -395,6 +395,22 @@ describe("super admin", () => {
     expect(error?.code).toBe(RLS_DENIED);
   });
 
+  it("the database refuses a second real super admin, even for the secret key", async () => {
+    const email = `second-admin-check-${Date.now()}@example.com`;
+    const { data: created, error: cErr } = await service.auth.admin.createUser({ email, email_confirm: true });
+    if (cErr || !created.user) throw new Error(`create ${email}: ${cErr?.message}`);
+    try {
+      const { data: real } = await service.from("platform_admins").select("user_id");
+      const { data: users } = await service.auth.admin.listUsers({ perPage: 1000 });
+      const hasReal = (real ?? []).some((r) => !/\.test$/i.test(users.users.find((x) => x.id === r.user_id)?.email ?? ".test"));
+      const { error } = await service.from("platform_admins").insert({ user_id: created.user.id });
+      if (hasReal) expect(error?.message).toMatch(/Only one super admin/);
+      else await service.from("platform_admins").delete().eq("user_id", created.user.id);
+    } finally {
+      await service.auth.admin.deleteUser(created.user.id);
+    }
+  });
+
   it("without 2-step login (aal1) sees no clinics", async () => {
     const { data } = await u.superAdminAal1.client.from("clinics").select("id");
     expect(data ?? []).toHaveLength(0);
