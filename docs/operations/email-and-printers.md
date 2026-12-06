@@ -4,6 +4,8 @@
 
 Login codes and password-reset codes are sent with [Resend](https://resend.com) (free tier: 3,000 emails a month, 100 a day).
 
+**Current setup (testing):** `EMAIL_FROM="MamaCare <onboarding@resend.dev>"`, `EMAIL_REPLY_TO=waseemzahid190@gmail.com`. Resend does not allow sending *from* a Gmail address (gmail.com cannot be verified), and `onboarding@resend.dev` only delivers to the Resend account owner (the super admin address). To email Clinic Admins and staff, verify a domain you own (steps below) and change `EMAIL_FROM` to an address on it; replies can still go to Gmail through `EMAIL_REPLY_TO`.
+
 1. Create a Resend account with the founder's email.
 2. **Domains → Add domain** (for example `mail.mamacare.pk`). Add the DNS records Resend shows (SPF, DKIM) at the domain registrar and wait until it says *Verified*. Until a domain is verified, Resend only delivers to the account owner's own address.
 3. **API keys → Create** with "Sending access" only.

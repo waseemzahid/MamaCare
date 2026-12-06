@@ -7,22 +7,11 @@ export function LogoMark({ className }: { className?: string }) {
 }
 
 /**
- * Full logo. On light backgrounds: the official wordmark image.
- * On dark backgrounds: the emblem on a white tile with a white/aqua wordmark,
- * because the navy letters of the image would disappear.
+ * The official logo image, exactly as supplied. On dark backgrounds it sits on
+ * a white card so the navy lettering stays visible.
  */
 export function Logo({ tone = "dark", className }: { tone?: "dark" | "light"; className?: string }) {
-  if (tone === "dark") {
-    return <img src="/brand/logo.png" alt="MamaCare" width={720} height={181} className={cn("h-9 w-auto", className)} />;
-  }
-  return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <span className="flex size-10 items-center justify-center rounded-xl bg-white p-1 shadow-sm">
-        <LogoMark className="size-8" />
-      </span>
-      <span className="font-display text-xl font-extrabold tracking-tight text-white">
-        Mama<span className="text-peach">Care</span>
-      </span>
-    </span>
-  );
+  const img = <img src="/brand/logo.png" alt="MamaCare" width={720} height={181} className={cn("w-auto", tone === "light" ? "h-10" : "h-11")} />;
+  if (tone === "dark") return <span className={cn("inline-flex", className)}>{img}</span>;
+  return <span className={cn("inline-flex rounded-2xl bg-white px-3.5 py-2.5 shadow-sm", className)}>{img}</span>;
 }

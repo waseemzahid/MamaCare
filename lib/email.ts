@@ -7,7 +7,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *
  * - Reserved *.test addresses (fake seed accounts) are NEVER sent anywhere: the
  *   message is stored in dev_mail_outbox so the test project stays usable.
- * - Everything else goes through Resend's REST API (RESEND_API_KEY, EMAIL_FROM).
+ * - Everything else goes through Resend's REST API (RESEND_API_KEY, EMAIL_FROM,
+ *   optional EMAIL_REPLY_TO). EMAIL_FROM must use a domain verified in Resend
+ *   (or onboarding@resend.dev, which only delivers to the Resend account owner).
  * - Without a key outside production, the message is dropped and only the
  *   recipient and subject are logged (never the body, which may hold a code).
  */
@@ -37,7 +39,10 @@ export async function sendEmail(mail: Email): Promise<void> {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [mail.to], subject: mail.subject, text: mail.text, html: mail.html }),
+    body: JSON.stringify({
+      from, to: [mail.to], subject: mail.subject, text: mail.text, html: mail.html,
+      ...(process.env.EMAIL_REPLY_TO ? { reply_to: process.env.EMAIL_REPLY_TO } : {}),
+    }),
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) {
