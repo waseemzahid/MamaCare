@@ -1,5 +1,9 @@
 import { ShieldCheck, Lock, Building2 } from "lucide-react";
+import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
+import { LangProvider, T } from "@/components/i18n/lang";
+import { LanguageSwitch } from "@/components/i18n/language-switch";
+import { getLang } from "@/lib/i18n/server";
 
 /** Split sign-in layout: brand panel (desktop) + form on cream. */
 export function AuthCard({
@@ -45,14 +49,37 @@ export function AuthCard({
         <div className="lg:hidden">
           <Logo />
         </div>
-        <div className="w-full max-w-sm rounded-3xl bg-paper p-8 shadow-[0_20px_60px_-30px_rgba(42,27,46,0.35)] ring-1 ring-border">
-          <div className="mb-6 flex flex-col gap-1.5">
-            <h2 className="text-2xl font-semibold text-plum">{title}</h2>
-            {description && <p className="text-sm text-muted-foreground">{description}</p>}
-          </div>
-          {children}
-        </div>
+        {variant === "admin" ? (
+          <Card title={title} description={description}>{children}</Card>
+        ) : (
+          <Suspense fallback={<div className="h-80 w-full max-w-sm animate-pulse rounded-3xl bg-paper ring-1 ring-border" />}>
+            <StaffCard title={title} description={description}>{children}</StaffCard>
+          </Suspense>
+        )}
       </section>
     </main>
+  );
+}
+
+function Card({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <div className="w-full max-w-sm rounded-3xl bg-paper p-8 shadow-[0_20px_60px_-30px_rgba(42,27,46,0.35)] ring-1 ring-border">
+      <div className="mb-6 flex flex-col gap-1.5">
+        <h2 className="text-2xl font-semibold text-plum"><T>{title}</T></h2>
+        {description && <p className="text-sm text-muted-foreground"><T>{description}</T></p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Staff screens follow the device's language (Urdu or English); the admin panel stays English. */
+async function StaffCard(props: { title: string; description?: string; children: React.ReactNode }) {
+  const lang = await getLang();
+  return (
+    <LangProvider lang={lang} className="flex w-full max-w-sm flex-col items-center gap-4">
+      <LanguageSwitch lang={lang} tone="light" />
+      <Card {...props} />
+    </LangProvider>
   );
 }

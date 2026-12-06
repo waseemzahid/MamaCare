@@ -13,6 +13,7 @@ import { formatDate } from "@/lib/labels";
 import { RISK_TONE, addDays, formatGa, gestationalAge, pkToday, workingEdd } from "@/lib/pregnancy";
 import { ROLE_LABELS, type StaffRole } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
+import { getLang, getT } from "@/lib/i18n/server";
 
 export const metadata = { title: "Today" };
 
@@ -105,15 +106,17 @@ async function Today() {
       ? await supabase.from("subscriptions").select("plan, status, pilot_ends_at").maybeSingle()
       : { data: null };
 
-  const today = new Intl.DateTimeFormat("en-PK", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  const lang = await getLang();
+  const t = await getT();
+  const today = new Intl.DateTimeFormat(lang === "ur" ? "ur-PK" : "en-PK", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
   const firstName = ctx.staff.name.replace(/^Dr\.?\s+/i, "Dr. ").split(" ").slice(0, 2).join(" ");
 
   return (
     <>
       <PageHeader
         eyebrow={today}
-        title={`Good day, ${firstName}`}
-        description={`${ROLE_LABELS[ctx.staff.role]} at ${ctx.clinic.name}, ${ctx.clinic.city}.`}
+        title={t("Good day, {name}", { name: firstName })}
+        description={t("{role} at {clinic}, {city}.", { role: t(ROLE_LABELS[ctx.staff.role]), clinic: ctx.clinic.name, city: ctx.clinic.city })}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -133,7 +136,7 @@ async function Today() {
         )}
         <StatCard
           label="2-step login"
-          value={ctx.aal === "aal2" ? "On" : "Off"}
+          value={t(ctx.aal === "aal2" ? "On" : "Off")}
           hint={ctx.aal === "aal2" ? "Your account is protected" : "Recommended for every account"}
           tone={ctx.aal === "aal2" ? "teal" : "amber"}
           icon={ctx.aal === "aal2" ? <ShieldCheck className="size-4" /> : <ShieldAlert className="size-4" />}
@@ -143,10 +146,10 @@ async function Today() {
       {ctx.aal !== "aal2" && (
         <div className="flex flex-col gap-3 rounded-2xl bg-amber-soft px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-amber-ink">
-            <span className="font-semibold">Protect patient records.</span> Turn on 2-step login with any authenticator app. It takes a minute.
+            <span className="font-semibold">{t("Protect patient records.")}</span> {t("Turn on 2-step login with any authenticator app. It takes a minute.")}
           </p>
           <Link href="/mfa" className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-ink hover:underline">
-            Turn it on <ArrowRight className="size-4" />
+            {t("Turn it on")} <ArrowRight className="size-4" />
           </Link>
         </div>
       )}
@@ -160,8 +163,8 @@ async function Today() {
           ].map((q) => (
             <Link key={q.href} href={q.href} className="flex items-center gap-3 rounded-2xl bg-paper px-4 py-3 ring-1 ring-border transition hover:-translate-y-0.5 hover:shadow-md">
               <span className="flex size-10 items-center justify-center rounded-full bg-blush text-terracotta"><q.icon className="size-4" /></span>
-              <span><span className="block text-sm font-semibold text-plum">{q.label}</span><span className="block text-xs text-ink-soft">{q.value}</span></span>
-              <ArrowRight className="ml-auto size-4 text-ink-soft" />
+              <span><span className="block text-sm font-semibold text-plum">{t(q.label)}</span><span className="block text-xs text-ink-soft">{q.value}</span></span>
+              <ArrowRight className="ms-auto size-4 text-ink-soft" />
             </Link>
           ))}
         </div>
@@ -181,8 +184,8 @@ async function Today() {
           ].map((q) => (
             <Link key={q.label} href={q.href} className="flex items-center gap-3 rounded-2xl bg-paper px-4 py-3 ring-1 ring-border transition hover:-translate-y-0.5 hover:shadow-md">
               <span className="flex size-10 items-center justify-center rounded-full bg-teal-soft text-teal"><q.icon className="size-4" /></span>
-              <span><span className="block text-sm font-semibold text-plum">{q.label}</span><span className="block text-xs text-ink-soft">{q.value}</span></span>
-              <ArrowRight className="ml-auto size-4 text-ink-soft" />
+              <span><span className="block text-sm font-semibold text-plum">{t(q.label)}</span><span className="block text-xs text-ink-soft">{q.value}</span></span>
+              <ArrowRight className="ms-auto size-4 text-ink-soft" />
             </Link>
           ))}
         </div>
@@ -196,7 +199,7 @@ async function Today() {
           bodyClassName={dueSoon.length ? "p-0" : undefined}
         >
           {dueSoon.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nobody is due in the next 30 days.</p>
+            <p className="text-sm text-muted-foreground">{t("Nobody is due in the next 30 days.")}</p>
           ) : (
             <ul className="divide-y divide-border">
               {dueSoon.map((p) => (
@@ -220,11 +223,11 @@ async function Today() {
         <div className="grid gap-4 md:grid-cols-3">
           {ROLE_FOCUS[ctx.staff.role].map((item) => (
             <div key={item.title} className="flex flex-col gap-2 rounded-xl bg-cream p-4 ring-1 ring-border">
-              <StatusChip tone={item.week <= 10 ? "success" : "neutral"}>
-                {item.week <= 10 ? "Live now" : `Week ${item.week}`}
+              <StatusChip tone={item.week <= 11 ? "success" : "neutral"}>
+                {item.week <= 11 ? "Live now" : `Week ${item.week}`}
               </StatusChip>
-              <p className="font-display text-lg font-semibold text-plum">{item.title}</p>
-              <p className="text-sm text-muted-foreground">{item.text}</p>
+              <p className="font-display text-lg font-semibold text-plum">{t(item.title)}</p>
+              <p className="text-sm text-muted-foreground">{t(item.text)}</p>
             </div>
           ))}
         </div>

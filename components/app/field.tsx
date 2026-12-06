@@ -1,6 +1,9 @@
+"use client";
+
 import { cn } from "cn";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/components/i18n/lang";
 
 type FieldProps = React.ComponentProps<"input"> & {
   label: string;
@@ -9,13 +12,14 @@ type FieldProps = React.ComponentProps<"input"> & {
   error?: string;
 };
 
-export function Field({ label, name, hint, error, className, ...props }: FieldProps) {
+export function Field({ label, name, hint, error, className, placeholder, ...props }: FieldProps) {
+  const t = useT();
   const id = props.id ?? `f-${name}`;
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <Label htmlFor={id} className="text-sm font-medium text-plum">{label}</Label>
-      <Input id={id} name={name} aria-invalid={error ? true : undefined} className="h-11 bg-white text-base" {...props} />
-      {error ? <p className="text-xs font-medium text-destructive">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      <Label htmlFor={id} className="text-sm font-medium text-plum">{t(label)}</Label>
+      <Input id={id} name={name} placeholder={placeholder ? t(placeholder) : undefined} aria-invalid={error ? true : undefined} className="h-11 bg-white text-base" {...props} />
+      {error ? <p className="text-xs font-medium text-destructive">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{t(hint)}</p> : null}
     </div>
   );
 }
@@ -29,14 +33,15 @@ type SelectFieldProps = React.ComponentProps<"select"> & {
 };
 
 export function SelectField({ label, name, options, hint, error, className, ...props }: SelectFieldProps) {
+  const t = useT();
   const id = props.id ?? `f-${name}`;
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <Label htmlFor={id} className="text-sm font-medium text-plum">{label}</Label>
+      <Label htmlFor={id} className="text-sm font-medium text-plum">{t(label)}</Label>
       <NativeSelect id={id} name={name} aria-invalid={error ? true : undefined} {...props}>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        {options.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
       </NativeSelect>
-      {error ? <p className="text-xs font-medium text-destructive">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      {error ? <p className="text-xs font-medium text-destructive">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{t(hint)}</p> : null}
     </div>
   );
 }

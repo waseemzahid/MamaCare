@@ -148,3 +148,30 @@
     letter-spacing: -0.01em;
   }
 }
+/* Urdu (Week 11): Nastaliq needs taller lines; no letter-spacing or uppercase. */
+[lang="ur"] {
+  font-family: var(--font-urdu), var(--font-dm-sans), sans-serif;
+  line-height: 2;
+}
+[lang="ur"] :is(h1, h2, h3, .font-display) {
+  font-family: var(--font-urdu), var(--font-fraunces), serif;
+  line-height: 1.9;
+}
+[lang="ur"] .uppercase {
+  text-transform: none;
+  letter-spacing: 0;
+}
+[lang="ur"] :is(input, select, textarea, [lang="en"]) {
+  line-height: normal;
+}
+[lang="en"] {
+  font-family: var(--font-dm-sans), sans-serif;
+}
+/* Arrows point the reading direction. */
+[dir="rtl"] :is(.lucide-arrow-right, .lucide-arrow-left, .lucide-chevron-right, .lucide-chevron-left) {
+  transform: scaleX(-1);
+}
+/* Untranslated English inside Urdu screens keeps its own direction (punctuation, numbers). */
+[dir="rtl"] :is(p, span, li, td, th, a, label, h1, h2, h3, button) {
+  unicode-bidi: plaintext;
+}

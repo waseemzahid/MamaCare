@@ -1,3 +1,4 @@
+import { Tx } from "@/components/i18n/lang";
 import { cn } from "cn";
 
 const TONES = {
@@ -27,7 +28,7 @@ export function StatusChip({
         className,
       )}
     >
-      {children}
+      <Tx>{children}</Tx>
     </span>
   );
 }

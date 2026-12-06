@@ -1,3 +1,4 @@
+import { Tx } from "@/components/i18n/lang";
 import { cn } from "cn";
 
 export function StatCard({
@@ -22,11 +23,11 @@ export function StatCard({
   return (
     <div className={cn("flex flex-col gap-1 rounded-2xl p-5", tones[tone])}>
       <div className="flex items-center justify-between text-sm font-medium text-ink-soft">
-        {label}
+        <Tx>{label}</Tx>
         {icon && <span className="text-plum/60">{icon}</span>}
       </div>
       <p className="font-display text-4xl font-semibold text-plum">{value}</p>
-      {hint && <p className="text-sm text-ink-soft">{hint}</p>}
+      {hint && <p className="text-sm text-ink-soft"><Tx>{hint}</Tx></p>}
     </div>
   );
 }

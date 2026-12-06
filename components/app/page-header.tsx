@@ -1,3 +1,4 @@
+import { Tx } from "@/components/i18n/lang";
 export function PageHeader({
   eyebrow,
   title,
@@ -13,10 +14,10 @@ export function PageHeader({
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="flex flex-col gap-1.5">
         {eyebrow && (
-          <p className="text-xs font-semibold tracking-[0.14em] text-terracotta uppercase">{eyebrow}</p>
+          <p className="text-xs font-semibold tracking-[0.14em] text-terracotta uppercase"><Tx>{eyebrow}</Tx></p>
         )}
-        <h1 className="text-3xl font-semibold text-plum sm:text-[2.1rem]">{title}</h1>
-        {description && <p className="max-w-2xl text-muted-foreground">{description}</p>}
+        <h1 className="text-3xl font-semibold text-plum sm:text-[2.1rem]"><Tx>{title}</Tx></h1>
+        {description && <p className="max-w-2xl text-muted-foreground"><Tx>{description}</Tx></p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
     </div>

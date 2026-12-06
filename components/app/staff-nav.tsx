@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { cn } from "cn";
+import { useT } from "@/components/i18n/lang";
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Today: LayoutDashboard,
@@ -37,6 +38,7 @@ export type NavEntry = { label: string; href?: string; week: number };
 
 export function StaffNav({ items }: { items: NavEntry[] }) {
   const pathname = usePathname();
+  const t = useT();
   return (
     <nav className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
       {items.map((item) => {
@@ -52,7 +54,7 @@ export function StaffNav({ items }: { items: NavEntry[] }) {
               className="flex shrink-0 items-center gap-3 rounded-xl px-3 py-2 text-sm text-sidebar-foreground/45"
             >
               <Icon className="size-4" />
-              <span className="flex-1">{item.label}</span>
+              <span className="flex-1">{t(item.label)}</span>
               <span className="hidden rounded-full bg-sidebar-accent px-2 py-0.5 text-[10px] font-semibold tracking-wide text-sidebar-foreground/60 lg:inline">
                 WK {item.week}
               </span>
@@ -71,7 +73,7 @@ export function StaffNav({ items }: { items: NavEntry[] }) {
             )}
           >
             <Icon className="size-4" />
-            {item.label}
+            {t(item.label)}
           </Link>
         );
       })}
