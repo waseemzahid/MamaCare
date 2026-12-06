@@ -1,0 +1,86 @@
+name: Daily database backup
+
+# Design Document Section 11/13: "GitHub Actions: daily backups" (in addition to
+# the paid Supabase backups in production).
+#
+# The dump is encrypted with a PUBLIC key before it leaves the runner, so the
+# artifact is useless without the private key, which is kept offline by the
+# founder and is never stored in GitHub. See docs/operations/backup-and-restore.md.
+#
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL         Postgres connection string (session pooler, port 5432)
+#   BACKUP_GPG_PUBLIC_KEY   ASCII-armoured public key (gpg --armor --export ...)
+
+on:
+  schedule:
+    - cron: "0 21 * * *" # 21:00 UTC = 02:00 Pakistan time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check secrets are set
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_GPG_PUBLIC_KEY: ${{ secrets.BACKUP_GPG_PUBLIC_KEY }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_GPG_PUBLIC_KEY" ]; then
+            echo "::error::Add the SUPABASE_DB_URL and BACKUP_GPG_PUBLIC_KEY repository secrets first."
+            exit 1
+          fi
+
+      - name: Dump roles, schema and data
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p dump
+          npx supabase db dump --db-url "$SUPABASE_DB_URL" --role-only -f dump/roles.sql
+          npx supabase db dump --db-url "$SUPABASE_DB_URL" -f dump/schema.sql
+          npx supabase db dump --db-url "$SUPABASE_DB_URL" --data-only --use-copy -f dump/data.sql
+          # Sanity check: the data dump must contain the core tables.
+          grep -q 'public.clinics' dump/data.sql
+          ls -la dump
+
+      - name: Encrypt with the offline key's public half
+        env:
+          BACKUP_GPG_PUBLIC_KEY: ${{ secrets.BACKUP_GPG_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export GNUPGHOME="$(mktemp -d)"
+          echo "$BACKUP_GPG_PUBLIC_KEY" | gpg --batch --import
+          FPR="$(gpg --batch --with-colons --list-keys | awk -F: '/^fpr:/ {print $10; exit}')"
+          STAMP="$(date -u +%Y-%m-%dT%H%MZ)"
+          tar -czf - -C dump . | gpg --batch --yes --trust-model always --encrypt --recipient "$FPR" \
+            --output "mamacare-db-$STAMP.tar.gz.gpg"
+          # Nothing unencrypted is kept.
+          shred -u dump/*.sql
+          echo "BACKUP_FILE=mamacare-db-$STAMP.tar.gz.gpg" >> "$GITHUB_ENV"
+          ls -la mamacare-db-*.gpg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30
+          if-no-files-found: error
