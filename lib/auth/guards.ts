@@ -96,3 +96,13 @@ export async function requireMessaging(): Promise<StaffContext> {
   if (ctx.staff.role === "clinic_admin" && ctx.aal !== "aal2") redirect("/mfa");
   return ctx;
 }
+
+/** Knowledge base editors (Section 5): Clinic Admin (aal2) and doctors. Only doctors approve (enforced in the database). */
+export const KB_ROLES: StaffRole[] = ["clinic_admin", "doctor"];
+
+export async function requireKbEditor(): Promise<StaffContext> {
+  const ctx = await requireStaff();
+  if (!KB_ROLES.includes(ctx.staff.role)) redirect("/dashboard");
+  if (ctx.staff.role === "clinic_admin" && ctx.aal !== "aal2") redirect("/mfa");
+  return ctx;
+}

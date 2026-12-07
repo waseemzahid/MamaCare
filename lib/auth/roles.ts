@@ -53,6 +53,7 @@ const ULTRASOUND: NavItem = { label: "Ultrasound", href: "/dashboard/ultrasound"
 const REPORTS: NavItem = { label: "Reports", href: "/dashboard/reports", week: 11 };
 const WHATSAPP: NavItem = { label: "WhatsApp", href: "/dashboard/messages", week: 13 };
 const ALERTS: NavItem = { label: "Alerts", href: "/dashboard/alerts", week: 14 };
+const KNOWLEDGE: NavItem = { label: "AI assistant", href: "/dashboard/knowledge", week: 15 };
 const STAFF: NavItem = { label: "Staff", href: "/dashboard/staff", week: 2 };
 const SETTINGS: NavItem = { label: "Settings", href: "/dashboard/settings", week: 2 };
 
@@ -61,8 +62,8 @@ const SETTINGS: NavItem = { label: "Settings", href: "/dashboard/settings", week
  * Hiding a link is never the access control itself: pages and RLS enforce it.
  */
 export const NAV_BY_ROLE: Record<StaffRole, NavItem[]> = {
-  clinic_admin: [TODAY, ALERTS, WHATSAPP, PATIENTS, PREGNANCIES, APPOINTMENTS, ULTRASOUND, VACCINES, REMINDERS, BILLING, DISPENSARY, REPORTS, STAFF, SETTINGS],
-  doctor: [TODAY, ALERTS, WHATSAPP, PATIENTS, PREGNANCIES, APPOINTMENTS, ULTRASOUND, VACCINES, REPORTS],
+  clinic_admin: [TODAY, ALERTS, WHATSAPP, KNOWLEDGE, PATIENTS, PREGNANCIES, APPOINTMENTS, ULTRASOUND, VACCINES, REMINDERS, BILLING, DISPENSARY, REPORTS, STAFF, SETTINGS],
+  doctor: [TODAY, ALERTS, WHATSAPP, KNOWLEDGE, PATIENTS, PREGNANCIES, APPOINTMENTS, ULTRASOUND, VACCINES, REPORTS],
   receptionist: [TODAY, ALERTS, WHATSAPP, PATIENTS, APPOINTMENTS, VACCINES, REMINDERS, BILLING],
   nurse: [TODAY, ALERTS, WHATSAPP, PATIENTS, PREGNANCIES, APPOINTMENTS, VACCINES, REMINDERS],
   dispenser: [TODAY, DISPENSARY],

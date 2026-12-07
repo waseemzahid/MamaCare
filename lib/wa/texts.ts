@@ -32,6 +32,15 @@ export function autoReply(clinic: string, phone: string | null): string {
   ].join("\n\n");
 }
 
+/** The AI could not answer from the approved knowledge base (Section 5: "I am informing the doctor"). */
+export function handoffReply(clinic: string, phone: string | null): string {
+  return [
+    "شکریہ۔ ہم آپ کا سوال ڈاکٹر تک پہنچا رہے ہیں، کلینک کی ٹیم جلد جواب دے گی۔ ایمرجنسی میں فوراً قریبی ہسپتال جائیں۔",
+    "Thank you. I am informing the doctor, and the clinic team will reply soon. In an emergency go to the nearest hospital now.",
+    `📞 ${callLine(clinic, phone)}`,
+  ].join("\n\n");
+}
+
 export function voiceReply(clinic: string, phone: string | null): string {
   return [
     "معذرت، ابھی ہم آواز والے پیغام نہیں سن سکتے۔ براہِ کرم لکھ کر بھیجیں یا کلینک کو کال کریں۔ ایمرجنسی میں فوراً قریبی ہسپتال جائیں۔",

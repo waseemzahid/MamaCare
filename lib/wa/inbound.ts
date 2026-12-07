@@ -1,11 +1,12 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { detectDanger } from "@/lib/danger";
+import { aiEnabledFor, aiPausedFor, askAssistant, type AssistantResult } from "@/lib/ai/assistant";
+import { detectDanger, type DangerSign } from "@/lib/danger";
 import { connectionFor, wasenderEnabled, type Connection } from "@/lib/wa/connection";
 import { sendAndLog, TEMPLATES, wasenderId } from "@/lib/wa/send";
 import { toE164 } from "@/lib/wa/signature";
-import { autoReply, dangerReply, optKeyword, orangeReply, signsText, startReply, stopReply, voiceReply } from "@/lib/wa/texts";
+import { autoReply, dangerReply, handoffReply, optKeyword, orangeReply, signsText, startReply, stopReply, voiceReply } from "@/lib/wa/texts";
 
 /**
  * Handles verified webhook payloads (Design Document Section 5), from Meta or
@@ -15,7 +16,10 @@ import { autoReply, dangerReply, optKeyword, orangeReply, signsText, startReply,
  *   2. the sender is looked up by phone ONLY inside that clinic;
  *   3. the message is stored, then the danger-sign rules run first;
  *   4. danger: open alert + "go to hospital" reply + WhatsApp to staff;
- *      otherwise a fixed acknowledgement (no AI yet).
+ *   5. otherwise, if the clinic turned the AI assistant on (and staff have not
+ *      taken over this chat): an answer from the approved knowledge base, or
+ *      "I am informing the doctor"; the AI is also the second danger check;
+ *   6. without the AI: a fixed acknowledgement.
  * `db` is the secret-key client: every query below filters by clinic_id.
  */
 export type Clinic = { id: string; name: string; phone: string | null; connection: Connection };
@@ -84,8 +88,8 @@ async function personFor(db: SupabaseClient, clinicId: string, phone: string): P
   return people[0];
 }
 
-async function repliedRecently(db: SupabaseClient, clinicId: string, phone: string, source: string): Promise<boolean> {
-  const since = new Date(Date.now() - AUTO_REPLY_GAP_HOURS * 3600_000).toISOString();
+async function repliedRecently(db: SupabaseClient, clinicId: string, phone: string, source: string, hours = AUTO_REPLY_GAP_HOURS): Promise<boolean> {
+  const since = new Date(Date.now() - hours * 3600_000).toISOString();
   const { count } = await db.from("messages").select("id", { count: "exact", head: true })
     .eq("clinic_id", clinicId).eq("phone", phone).eq("direction", "out").eq("source", source).gte("created_at", since);
   return (count ?? 0) > 0;
@@ -110,6 +114,22 @@ async function handleStatus(db: SupabaseClient, clinic: Clinic, s: InStatus) {
   if (!row || (STATUS_RANK[row.status] ?? 0) >= STATUS_RANK[s.status]) return; // never go backwards
   const error = s.status === "failed" ? (s.error ?? "").slice(0, 300) || null : null;
   await db.from("messages").update({ status: s.status, error }).eq("id", row.id).eq("clinic_id", clinic.id);
+}
+
+async function raiseAlert(
+  db: SupabaseClient, clinic: Clinic,
+  a: { messageId: string; phone: string; person: Person | null; severity: "red" | "orange"; signs: DangerSign[]; source: "rules" | "ai" },
+  sum: InboundSummary,
+) {
+  const { error } = await db.from("ai_alerts").insert({
+    clinic_id: clinic.id, person_id: a.person?.id ?? null, message_id: a.messageId, phone: a.phone,
+    severity: a.severity, signs: a.signs, source: a.source,
+  });
+  if (error) throw new Error(`alert: ${error.message}`);
+  sum.alerts++;
+  const base = { clinicId: clinic.id, connection: clinic.connection, to: a.phone, personId: a.person?.id ?? null };
+  await sendAndLog(db, { ...base, source: "danger_reply", text: a.severity === "red" ? dangerReply(clinic.name, clinic.phone) : orangeReply(clinic.name, clinic.phone) });
+  if (a.severity === "red") await alertStaff(db, clinic, a.person ? `${a.person.full_name} (${a.phone})` : a.phone, a.signs);
 }
 
 async function handleMessage(db: SupabaseClient, clinic: Clinic, m: InMessage, sum: InboundSummary) {
@@ -137,14 +157,24 @@ async function handleMessage(db: SupabaseClient, clinic: Clinic, m: InMessage, s
     }
     const danger = detectDanger(body);
     if (danger.severity) {
-      const { error: aErr } = await db.from("ai_alerts").insert({
-        clinic_id: clinic.id, person_id: person?.id ?? null, message_id: stored.id, phone,
-        severity: danger.severity, signs: danger.signs, source: "rules",
-      });
-      if (aErr) throw new Error(`alert: ${aErr.message}`);
-      sum.alerts++;
-      await sendAndLog(db, { ...base, source: "danger_reply", text: danger.severity === "red" ? dangerReply(clinic.name, clinic.phone) : orangeReply(clinic.name, clinic.phone) });
-      if (danger.severity === "red") await alertStaff(db, clinic, person ? `${person.full_name} (${phone})` : phone, danger.signs);
+      await raiseAlert(db, clinic, { messageId: stored.id, phone, person, severity: danger.severity, signs: danger.signs, source: "rules" }, sum);
+      return;
+    }
+    if (kind === "text" && (await aiEnabledFor(db, clinic.id)) && !(await aiPausedFor(db, clinic.id, phone))) {
+      let r: AssistantResult;
+      try {
+        r = await askAssistant(db, { clinicId: clinic.id, personId: person?.id ?? null, text: body });
+      } catch (e) {
+        console.error("[ai] assistant failed:", e instanceof Error ? e.message : "unknown");
+        r = { kind: "handoff", reason: "AI unavailable" };
+      }
+      if (r.kind === "danger") {
+        await raiseAlert(db, clinic, { messageId: stored.id, phone, person, severity: "red", signs: r.signs, source: "ai" }, sum);
+      } else if (r.kind === "answer") {
+        await sendAndLog(db, { ...base, source: "ai_reply", text: r.text, kbEntryIds: r.kbIds });
+      } else if (!(await repliedRecently(db, clinic.id, phone, "ai_handoff", 2))) {
+        await sendAndLog(db, { ...base, source: "ai_handoff", text: handoffReply(clinic.name, clinic.phone) });
+      }
       return;
     }
   }

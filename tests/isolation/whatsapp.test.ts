@@ -22,6 +22,15 @@ const testStart = new Date().toISOString();
 
 beforeAll(async () => {
   await service.from("clinics").update({ status: "active" }).in("id", [CLINIC_A_ID, CLINIC_B_ID]);
+  // Left behind if an earlier run was interrupted.
+  const { data: old } = await service.from("persons").select("id").eq("clinic_id", CLINIC_B_ID).eq("full_name", "Fake Twin B");
+  for (const p of old ?? []) {
+    const { data: msgs } = await service.from("messages").select("id").eq("clinic_id", CLINIC_B_ID).eq("person_id", p.id);
+    await service.from("ai_alerts").delete().eq("clinic_id", CLINIC_B_ID).eq("person_id", p.id);
+    if (msgs?.length) await service.from("messages").delete().in("id", msgs.map((m) => m.id));
+    const { error } = await service.from("persons").delete().eq("id", p.id);
+    if (error) throw new Error(`leftover test patient: ${error.message}`);
+  }
   u = {
     superAdmin: await signIn("superadmin@mamacare.test", { mfa: true }),
     superAdminAal1: await signIn("superadmin@mamacare.test"),

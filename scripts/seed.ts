@@ -7,13 +7,14 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { assertFakeDataTarget, env } from "./lib/env";
+import { STARTER_KB } from "../lib/ai/starter-kb";
 import { passwordFor } from "./lib/passwords";
 import {
   SEED_CLINICS, SEED_CONSENTS, SEED_FAMILIES, SEED_MEDICAL_HISTORY, SEED_PERSONS, SEED_PREGNANCIES,
   SEED_RELATIONSHIPS, SEED_THALASSEMIA, SEED_USERS,
   APPOINTMENT_A3_ID, APPOINTMENT_A_ID, APPOINTMENT_B_ID, BABY_AGE_DAYS, BABY_A_ID, CLINIC_A_ID, CLINIC_B_ID,
   COMMISSION_A_ID, INVOICE_A3_ID, INVOICE_A_ID, INVOICE_B_ID, PACKAGE_A_IDS, PACKAGE_B_ID, PRODUCT_A_IDS, PRODUCT_B_ID, SAVINGS_A_ID,
-  MESSAGE_A_ID, MESSAGE_A_DANGER_ID, MESSAGE_B_ID, ALERT_A_ID, ALERT_B_ID,
+  MESSAGE_A_ID, MESSAGE_A_DANGER_ID, MESSAGE_B_ID, ALERT_A_ID, ALERT_B_ID, KB_A_IDS, KB_A_DRAFT_ID, KB_B_ID,
   ULTRASOUND_A_ID, ULTRASOUND_A_DRAFT_ID, ULTRASOUND_B_ID, ADDENDUM_A_ID, ADDENDUM_B_ID,
   DELIVERY_A_ID, PERSON_A3_ID, PERSON_A4_ID, PERSON_A_ID, PERSON_B_ID, PREGNANCY_A4_ID, PREGNANCY_A_ID, PREGNANCY_B_ID, VISIT_A_IDS,
 } from "./lib/fixtures";
@@ -270,6 +271,25 @@ async function main() {
     { id: ALERT_B_ID, clinic_id: CLINIC_B_ID, person_id: PERSON_B_ID, message_id: MESSAGE_B_ID, phone: "+923000000101", severity: "red", signs: ["bleeding"] },
   ], { onConflict: "id", ignoreDuplicates: true, defaultToNull: false }), "alerts");
   console.log("  ✓ WhatsApp: connected test numbers, chats and open danger alerts");
+
+  // AI assistant (FAKE). Rewritten on every seed so tests start from the same answers.
+  const doctorA = await findUserId("doctor.a@mamacare.test");
+  const doctorB = await findUserId("doctor.b@mamacare.test");
+  const approvedAt = new Date().toISOString();
+  check(await admin.from("kb_entries").upsert([
+    ...STARTER_KB.map((e, i) => ({ id: KB_A_IDS[i], clinic_id: CLINIC_A_ID, ...e, status: "approved", approved_by: doctorA, approved_at: approvedAt, embedding: null })),
+    { id: KB_A_DRAFT_ID, clinic_id: CLINIC_A_ID, topic: "general", question: "Fake draft: Can I fast during Ramzan while pregnant?",
+      answer_ur: null, answer_en: "Fake draft answer, not yet checked by a doctor.", status: "draft", approved_by: null, approved_at: null, embedding: null },
+    { id: KB_B_ID, clinic_id: CLINIC_B_ID, topic: "appointments", question: "Fake B: What are Clinic B's opening hours?",
+      answer_ur: null, answer_en: "Fake: Clinic B is open 10 am to 6 pm, Monday to Saturday.", status: "approved", approved_by: doctorB, approved_at: approvedAt, embedding: null },
+  ]), "knowledge base");
+  check(await admin.from("clinic_ai_settings").upsert([
+    { clinic_id: CLINIC_A_ID, enabled: true }, { clinic_id: CLINIC_B_ID, enabled: false },
+  ], { onConflict: "clinic_id" }), "AI settings");
+  check(await admin.from("conversation_controls").upsert([
+    { clinic_id: CLINIC_A_ID, phone: "+923000000001", ai_paused: false }, { clinic_id: CLINIC_B_ID, phone: "+923000000101", ai_paused: false },
+  ], { onConflict: "clinic_id,phone" }), "conversation controls");
+  console.log("  ✓ AI assistant: knowledge base (A approved + draft, B approved), A on, B off");
 
   console.log("Done. Fake accounts sign in with an authenticator app (or an emailed code kept in dev_mail_outbox; .test mail is never sent).");
 }

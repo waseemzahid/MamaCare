@@ -23,12 +23,13 @@ export type Outgoing = {
   connection?: Connection;
   to: string; // +92...
   personId?: string | null;
-  source: "staff" | "reminder" | "danger_reply" | "auto_reply" | "staff_alert" | "system";
+  source: "staff" | "reminder" | "danger_reply" | "auto_reply" | "staff_alert" | "system" | "ai_reply" | "ai_handoff";
   text?: string;
   template?: { name: string; params: string[] };
   reminderId?: string | null;
   sentBy?: string | null;
   existingId?: string; // a staff reply already inserted (queued) through RLS
+  kbEntryIds?: string[]; // ai_reply: approved knowledge base entries used
 };
 
 const API_VERSION = () => process.env.WHATSAPP_API_VERSION || "v21.0";
@@ -94,7 +95,7 @@ export async function sendAndLog(db: SupabaseClient, m: Outgoing): Promise<{ id:
       kind: m.template && !plain ? "template" : "text",
       body: plain ?? m.text ?? (m.template ? m.template.params.join(" | ").slice(0, 4096) : null),
       template_name: m.template?.name ?? null, source: m.source, status: "queued",
-      reminder_id: m.reminderId ?? null, sent_by: m.sentBy ?? null,
+      reminder_id: m.reminderId ?? null, sent_by: m.sentBy ?? null, kb_entry_ids: m.kbEntryIds?.length ? m.kbEntryIds : null,
     }).select("id").single();
     if (error || !data) throw new Error(`Could not log the message: ${error?.message}`);
     id = data.id as string;

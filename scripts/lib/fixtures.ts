@@ -142,3 +142,9 @@ export const MESSAGE_A_DANGER_ID = "8a000000-0000-4000-8000-0000000000a2";
 export const MESSAGE_B_ID = "8b000000-0000-4000-8000-0000000000b1";
 export const ALERT_A_ID = "8c000000-0000-4000-8000-0000000000a1";
 export const ALERT_B_ID = "8c000000-0000-4000-8000-0000000000b1";
+
+// AI assistant (FAKE, week 15). Clinic A: the starter answers, approved by
+// Doctor A, plus one draft; assistant ON. Clinic B: one approved answer; OFF.
+export const KB_A_IDS = Array.from({ length: 10 }, (_, i) => `9a000000-0000-4000-8000-0000000000${(i + 1).toString(16).padStart(2, "0")}`);
+export const KB_A_DRAFT_ID = "9a000000-0000-4000-8000-0000000000d1";
+export const KB_B_ID = "9b000000-0000-4000-8000-0000000000b1";

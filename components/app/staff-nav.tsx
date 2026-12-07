@@ -16,6 +16,7 @@ import {
   ScanEye,
   MessageCircle,
   Siren,
+  BookOpenCheck,
   UserCog,
   Users,
 } from "lucide-react";
@@ -38,6 +39,7 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Ultrasound: ScanEye,
   WhatsApp: MessageCircle,
   Alerts: Siren,
+  "AI assistant": BookOpenCheck,
 };
 
 export type NavEntry = { label: string; href?: string; week: number };

@@ -20,7 +20,7 @@ const CLINIC_TABLES = [
   "staff", "audit_log", "families", "persons", "relationships", "medical_history", "consents", "pregnancies",
   "visits", "reports", "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders",
   "packages", "invoices", "savings_plans", "payments", "referral_commissions", "products", "stock_batches", "sales", "sale_items",
-  "ultrasound_reports", "ultrasound_addenda", "messages", "ai_alerts",
+  "ultrasound_reports", "ultrasound_addenda", "messages", "ai_alerts", "kb_entries", "clinic_ai_settings", "conversation_controls",
 ] as const; // carry clinic_id; no platform-admin policy
 const PLATFORM_TABLES = ["clinics", "subscriptions", "platform_admins", "platform_audit_log"] as const;
 const ALL_TABLES = [...CLINIC_TABLES, ...PLATFORM_TABLES];
@@ -62,9 +62,11 @@ async function snapshot(clinicId: string) {
   const more = [
     "visits", "reports", "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders",
     "packages", "invoices", "savings_plans", "payments", "referral_commissions", "products", "stock_batches", "sales", "sale_items",
-    "ultrasound_reports", "ultrasound_addenda", "messages", "ai_alerts",
+    "ultrasound_reports", "ultrasound_addenda", "messages", "ai_alerts", "kb_entries", "clinic_ai_settings", "conversation_controls",
   ];
-  const extra = await Promise.all(more.map((t) => service.from(t).select("*").eq("clinic_id", clinicId).order("id")));
+  const key: Record<string, string> = { clinic_ai_settings: "clinic_id", conversation_controls: "phone" }; // no id column
+  const extra = await Promise.all(more.map((t) => service.from(t).select("*").eq("clinic_id", clinicId).order(key[t] ?? "id")));
+  extra.forEach((r, i) => { if (r.error) throw new Error(`snapshot ${more[i]}: ${r.error.message}`); });
   const [clinic, sub, staff, audit, admins, families, persons, rels, history, consents, pregs] = await Promise.all([
     service.from("clinics").select("*").eq("id", clinicId).single(),
     service.from("subscriptions").select("*").eq("clinic_id", clinicId).single(),
@@ -208,6 +210,12 @@ function insertInto(client: SupabaseClient, table: string, clinicId: string, act
       return client.from("ai_alerts").insert({
         clinic_id: clinicId, message_id: clinicId === CLINIC_A_ID ? MESSAGE_A_ID : MESSAGE_B_ID, phone: "+923000000001", severity: "red", signs: ["bleeding"],
       });
+    case "kb_entries":
+      return client.from("kb_entries").insert({ clinic_id: clinicId, question: "Forged question?", answer_en: "Forged", status: "approved" });
+    case "clinic_ai_settings":
+      return client.from("clinic_ai_settings").insert({ clinic_id: clinicId, enabled: true });
+    case "conversation_controls":
+      return client.from("conversation_controls").insert({ clinic_id: clinicId, phone: "+923009999999", ai_paused: true });
     case "platform_admins":
       return client.from("platform_admins").insert({ user_id: actorId });
     case "platform_audit_log":
@@ -249,6 +257,9 @@ const UPDATE_VALUES: Record<string, Record<string, unknown>> = {
   ultrasound_addenda: { note: "Hacked" },
   messages: { body: "Hacked" },
   ai_alerts: { status: "handled", handled_note: "Hacked" },
+  kb_entries: { answer_en: "Hacked", status: "approved" },
+  clinic_ai_settings: { enabled: false },
+  conversation_controls: { ai_paused: true },
   platform_admins: { created_at: new Date(0).toISOString() },
   platform_audit_log: { action: "tampered" },
 };

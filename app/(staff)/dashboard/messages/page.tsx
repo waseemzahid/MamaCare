@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Bot, Check, CheckCheck, Clock, Mic, TriangleAlert } from "lucide-react";
+import { BookOpenCheck, Bot, Check, CheckCheck, Clock, Mic, Stethoscope, TriangleAlert } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { EmptyState, Panel } from "@/components/app/panel";
 import { Tx } from "@/components/i18n/lang";
 import { ReplyForm } from "@/components/messages/reply-form";
+import { TakeOverForm } from "@/components/messages/takeover-form";
 import { requireMessaging } from "@/lib/auth/guards";
 import { formatDateTime } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/server";
@@ -14,18 +15,19 @@ import { cn } from "cn";
 
 export const metadata = { title: "WhatsApp" };
 
-type Search = Promise<{ phone?: string }>;
+type Search = Promise<{ phone?: string; view?: string }>;
 
 const SOURCE_LABEL: Record<string, string> = {
   danger_reply: "Automatic danger reply", auto_reply: "Automatic reply", reminder: "Reminder",
   staff_alert: "Staff alert", system: "Automatic", staff: "",
+  ai_reply: "AI assistant", ai_handoff: "AI assistant: passed to the doctor",
 };
 
 export default function MessagesPage({ searchParams }: { searchParams: Search }) {
   return (
     <>
       <PageHeader eyebrow="WhatsApp" title="Patient messages"
-        description="Messages patients send to the clinic's WhatsApp number. Danger signs are checked first and raise an alert." />
+        description="Messages patients send to the clinic's WhatsApp number. Danger signs are checked first and raise an alert. Questions the AI could not answer are marked Needs doctor." />
       <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-blush" />}>
         <Inbox searchParams={searchParams} />
       </Suspense>
@@ -43,21 +45,31 @@ function Status({ s }: { s: string }) {
 
 async function Inbox({ searchParams }: { searchParams: Search }) {
   const ctx = await requireMessaging();
-  const { phone: selected } = await searchParams;
+  const { phone: selected, view } = await searchParams;
+  const doctorView = view === "doctor";
   const supabase = await createClient(); // RLS: own clinic, messaging roles
-  const [{ data: clinic }, { data: recent }, { data: openAlerts }] = await Promise.all([
+  const [{ data: clinic }, { data: recent }, { data: openAlerts }, { data: aiSettings }, { data: controls }] = await Promise.all([
     supabase.from("clinics").select("wa_connected, whatsapp_number").eq("id", ctx.clinic.id).single(),
-    supabase.from("messages").select("phone, body, kind, direction, created_at, person_id, persons(full_name)")
+    supabase.from("messages").select("phone, body, kind, direction, source, created_at, person_id, persons(full_name)")
       .order("created_at", { ascending: false }).limit(500),
     supabase.from("ai_alerts").select("phone, severity").eq("status", "open"),
+    supabase.from("clinic_ai_settings").select("enabled").maybeSingle(),
+    supabase.from("conversation_controls").select("phone, ai_paused").eq("ai_paused", true).limit(1000),
   ]);
+  const aiOn = Boolean(aiSettings?.enabled);
+  const pausedPhones = new Set((controls ?? []).map((c) => c.phone));
 
   // One row per phone number, newest first.
-  const threads = new Map<string, { phone: string; name: string | null; last: string | null; kind: string; at: string; unansweredIn: boolean }>();
+  // "Needs doctor": the newest message is the AI's hand-over (or a new question after it) and no staff reply since.
+  const threads = new Map<string, { phone: string; name: string | null; last: string | null; kind: string; at: string; unansweredIn: boolean; needsDoctor: boolean }>();
   for (const m of recent ?? []) {
     if (threads.has(m.phone)) continue;
     const p = Array.isArray(m.persons) ? m.persons[0] : m.persons;
-    threads.set(m.phone, { phone: m.phone, name: p?.full_name ?? null, last: m.body, kind: m.kind, at: m.created_at, unansweredIn: m.direction === "in" });
+    const lastOut = (recent ?? []).find((x) => x.phone === m.phone && x.direction === "out");
+    threads.set(m.phone, {
+      phone: m.phone, name: p?.full_name ?? null, last: m.body, kind: m.kind, at: m.created_at, unansweredIn: m.direction === "in",
+      needsDoctor: lastOut?.source === "ai_handoff",
+    });
   }
   for (const m of recent ?? []) {
     const t = threads.get(m.phone);
@@ -65,16 +77,24 @@ async function Inbox({ searchParams }: { searchParams: Search }) {
     if (t && !t.name && p?.full_name) t.name = p.full_name;
   }
   const alertBy = new Map((openAlerts ?? []).map((a) => [a.phone, a.severity]));
-  const list = [...threads.values()];
+  const allThreads = [...threads.values()];
+  const needCount = allThreads.filter((t) => t.needsDoctor).length;
+  const list = doctorView ? allThreads.filter((t) => t.needsDoctor) : allThreads;
   const current = selected && /^\+[0-9]{8,15}$/.test(selected) ? selected : list[0]?.phone;
 
   const { data: convo } = current
-    ? await supabase.from("messages").select("id, direction, kind, body, source, status, created_at, template_name")
+    ? await supabase.from("messages").select("id, direction, kind, body, source, status, created_at, template_name, kb_entry_ids")
         .eq("phone", current).order("created_at", { ascending: true }).limit(300)
     : { data: [] as never[] };
   const lastIn = [...(convo ?? [])].reverse().find((m) => m.direction === "in");
   const windowOpen = Boolean(lastIn && Date.parse(nowIso()) - Date.parse(lastIn.created_at) < 24 * 3600_000);
-  const currentThread = list.find((t) => t.phone === current);
+  const currentThread = allThreads.find((t) => t.phone === current);
+  const kbIds = [...new Set((convo ?? []).flatMap((m) => (m.kb_entry_ids as string[] | null) ?? []))];
+  const { data: kbUsed } = kbIds.length
+    ? await supabase.from("kb_entries").select("id, question").in("id", kbIds)
+    : { data: [] as { id: string; question: string }[] };
+  const kbQuestion = new Map((kbUsed ?? []).map((k) => [k.id, k.question]));
+  const qs = (phone: string) => `/dashboard/messages?${doctorView ? "view=doctor&" : ""}phone=${encodeURIComponent(phone)}`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -84,6 +104,16 @@ async function Inbox({ searchParams }: { searchParams: Search }) {
           <Tx>{"This clinic's WhatsApp number is not connected yet, so no messages arrive here. Ask MamaCare to connect it. Until then, use the free \"Send on WhatsApp\" buttons."}</Tx>
         </p>
       )}
+      {aiOn && (
+        <nav className="flex flex-wrap gap-2">
+          {[{ k: "all", l: "All conversations" }, { k: "doctor", l: "Needs doctor" }].map((t) => (
+            <Link key={t.k} href={t.k === "doctor" ? "/dashboard/messages?view=doctor" : "/dashboard/messages"}
+              className={cn("rounded-full px-4 py-1.5 text-sm font-medium ring-1", (doctorView ? "doctor" : "all") === t.k ? "bg-plum text-white ring-plum" : "bg-paper text-ink-soft ring-border hover:text-plum")}>
+              <Tx>{t.l}</Tx>{t.k === "doctor" ? ` (${needCount})` : ""}
+            </Link>
+          ))}
+        </nav>
+      )}
       <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
         <Panel bodyClassName="p-0">
           {list.length === 0 ? (
@@ -92,7 +122,7 @@ async function Inbox({ searchParams }: { searchParams: Search }) {
             <ul className="max-h-[70vh] divide-y divide-border overflow-y-auto">
               {list.map((t) => (
                 <li key={t.phone}>
-                  <Link href={`/dashboard/messages?phone=${encodeURIComponent(t.phone)}`}
+                  <Link href={qs(t.phone)}
                     className={cn("flex flex-col gap-0.5 px-4 py-3 hover:bg-cream", t.phone === current && "bg-blush")}>
                     <span className="flex items-center gap-2">
                       {alertBy.get(t.phone) && <span className={cn("size-2.5 rounded-full", alertBy.get(t.phone) === "red" ? "bg-danger" : "bg-amber-ink")} aria-label="Open alert" />}
@@ -102,7 +132,9 @@ async function Inbox({ searchParams }: { searchParams: Search }) {
                     <span className="truncate text-sm text-ink-soft" dir="auto">
                       {t.kind === "audio" ? "🎤 Voice note" : t.last ?? "—"}
                     </span>
-                    {t.unansweredIn && <span className="text-[11px] font-semibold text-teal"><Tx>Waiting for reply</Tx></span>}
+                    {t.needsDoctor
+                      ? <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-ink"><Stethoscope className="size-3" /> <Tx>Needs doctor</Tx></span>
+                      : t.unansweredIn && <span className="text-[11px] font-semibold text-teal"><Tx>Waiting for reply</Tx></span>}
                   </Link>
                 </li>
               ))}
@@ -126,12 +158,19 @@ async function Inbox({ searchParams }: { searchParams: Search }) {
                     {m.kind === "audio" ? <p className="flex items-center gap-1.5 text-ink-soft"><Mic className="size-4" /> <Tx>Voice note</Tx></p>
                       : <div className="flex flex-col gap-2">{(m.body ?? (m.template_name ? `[${m.template_name}]` : "—")).split(/\n{2,}/).map((para: string, i: number) => (
                         <p key={i} className="whitespace-pre-line" dir="auto">{para}</p>))}</div>}
+                    {m.source === "ai_reply" && (m.kb_entry_ids as string[] | null)?.length ? (
+                      <p className="mt-1.5 flex items-start gap-1 text-[11px] text-ink-soft">
+                        <BookOpenCheck className="mt-0.5 size-3 shrink-0" />
+                        <span><Tx>From approved answer:</Tx> {(m.kb_entry_ids as string[]).map((id) => kbQuestion.get(id) ?? "—").join(" · ")}</span>
+                      </p>
+                    ) : null}
                     <p className="mt-1 flex items-center justify-end gap-1 text-[11px] text-ink-soft">
                       {formatDateTime(m.created_at)} {m.direction === "out" && <Status s={m.status} />}
                     </p>
                   </div>
                 ))}
               </div>
+              {aiOn && <TakeOverForm phone={current} paused={pausedPhones.has(current)} />}
               <ReplyForm phone={current} open={windowOpen} />
             </div>
           )}

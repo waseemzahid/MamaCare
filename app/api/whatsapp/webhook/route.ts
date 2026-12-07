@@ -25,6 +25,9 @@ export async function GET(req: NextRequest) {
   return new NextResponse("Forbidden", { status: 403 });
 }
 
+// The AI assistant may take a few seconds per message.
+export const maxDuration = 30;
+
 export async function POST(req: NextRequest) {
   const raw = await req.text();
   if (raw.length > 1_000_000) return new NextResponse("Too large", { status: 413 });

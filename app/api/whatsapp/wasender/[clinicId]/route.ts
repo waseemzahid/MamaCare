@@ -7,6 +7,9 @@ import { handleWasenderWebhook } from "@/lib/wa/wasender-webhook";
  * clinic page). No user session: the clinic's own webhook secret is the
  * authentication. Off unless WASENDER_ENABLED=true.
  */
+// The AI assistant may take a few seconds per message.
+export const maxDuration = 30;
+
 export async function POST(req: NextRequest, { params }: { params: Promise<{ clinicId: string }> }) {
   const { clinicId } = await params;
   const raw = await req.text();
