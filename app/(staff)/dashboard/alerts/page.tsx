@@ -38,7 +38,7 @@ async function Alerts({ searchParams }: { searchParams: Search }) {
   const handled = tab === "handled";
   const supabase = await createClient(); // RLS: own clinic, messaging roles
   const { data: alerts } = await supabase.from("ai_alerts")
-    .select("id, severity, signs, phone, status, created_at, handled_at, handled_note, handled_by, person_id, persons(full_name, patient_no), messages(body)")
+    .select("id, severity, signs, phone, status, created_at, handled_at, handled_note, handled_by, person_id, persons(full_name, patient_no), messages(body, message_media(id, kind, transcript))")
     .eq("status", handled ? "handled" : "open")
     .order(handled ? "handled_at" : "created_at", { ascending: false })
     .limit(200);
@@ -67,6 +67,7 @@ async function Alerts({ searchParams }: { searchParams: Search }) {
           {rows.map((a) => {
             const p = Array.isArray(a.persons) ? a.persons[0] : a.persons;
             const m = Array.isArray(a.messages) ? a.messages[0] : a.messages;
+            const file = m && (Array.isArray(m.message_media) ? m.message_media[0] : m.message_media);
             const red = a.severity === "red";
             return (
               <section key={a.id} className={cn("rounded-2xl bg-paper p-5 ring-1", red && !handled ? "ring-2 ring-danger" : "ring-border")}>
@@ -87,6 +88,14 @@ async function Alerts({ searchParams }: { searchParams: Search }) {
                     <Link href={`/dashboard/messages?phone=${encodeURIComponent(a.phone)}`} className="inline-flex h-10 items-center gap-2 rounded-full bg-paper px-4 text-sm font-semibold text-plum ring-1 ring-border hover:bg-cream"><MessageCircle className="size-4" /> <Tx>Chat</Tx></Link>
                   </div>
                 </div>
+                {file && (
+                  <div className="mt-3 flex flex-col gap-2 rounded-xl bg-cream px-4 py-3 text-plum">
+                    {file.kind === "audio"
+                      ? <audio controls preload="none" src={`/dashboard/messages/media/${file.id}`} className="h-9 w-72 max-w-full" />
+                      : <a href={`/dashboard/messages/media/${file.id}`} target="_blank" rel="noopener noreferrer" className="font-medium text-teal hover:underline"><Tx>{file.kind === "image" ? "Open photo" : "Open file"}</Tx></a>}
+                    {file.transcript && <p dir="auto"><span className="block text-xs font-semibold text-ink-soft"><Tx>Written by AI, may contain mistakes:</Tx></span>{file.transcript}</p>}
+                  </div>
+                )}
                 {m?.body && <blockquote className="mt-3 rounded-xl bg-cream px-4 py-3 text-plum whitespace-pre-line" dir="auto">{m.body}</blockquote>}
                 <div className="mt-4">
                   {handled ? (

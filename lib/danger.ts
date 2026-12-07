@@ -13,6 +13,7 @@
 export type DangerSign =
   | "bleeding"
   | "ai_flagged"
+  | "critical_report"
   | "reduced_fetal_movement"
   | "leaking_fluid"
   | "seizure"
@@ -46,6 +47,7 @@ export const SIGN_LABELS: Record<DangerSign, string> = {
   abdominal_pain: "Abdominal pain",
   labour_pain: "Labour pains",
   newborn_danger: "Newborn danger sign",
+  critical_report: "Critical value in a report (open the photo)",
   ai_flagged: "Possible danger (flagged by AI, read the message)",
 };
 

@@ -148,3 +148,15 @@ export const ALERT_B_ID = "8c000000-0000-4000-8000-0000000000b1";
 export const KB_A_IDS = Array.from({ length: 10 }, (_, i) => `9a000000-0000-4000-8000-0000000000${(i + 1).toString(16).padStart(2, "0")}`);
 export const KB_A_DRAFT_ID = "9a000000-0000-4000-8000-0000000000d1";
 export const KB_B_ID = "9b000000-0000-4000-8000-0000000000b1";
+
+// Voice notes, doctor recordings and checked report values (FAKE, weeks 16-17), one of each per clinic.
+export const VOICE_MSG_A_ID = "8a000000-0000-4000-8000-0000000000c1";
+export const VOICE_MSG_B_ID = "8b000000-0000-4000-8000-0000000000c1";
+export const MEDIA_A_ID = "8d000000-0000-4000-8000-0000000000a1";
+export const MEDIA_B_ID = "8d000000-0000-4000-8000-0000000000b1";
+export const CLIP_A_ID = "8e000000-0000-4000-8000-0000000000a1";
+export const CLIP_B_ID = "8e000000-0000-4000-8000-0000000000b1";
+export const REPORT_A_ID = "8f000000-0000-4000-8000-0000000000a1";
+export const REPORT_B_ID = "8f000000-0000-4000-8000-0000000000b1";
+export const EXTRACTION_A_ID = "8f000000-0000-4000-8000-0000000000a2";
+export const EXTRACTION_B_ID = "8f000000-0000-4000-8000-0000000000b2";

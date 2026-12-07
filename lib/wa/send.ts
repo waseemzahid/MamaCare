@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { connectionFor, type Connection } from "@/lib/wa/connection";
+import { graphBase, graphVersion } from "@/lib/wa/media";
 import { templateText } from "@/lib/wa/texts";
 
 /**
@@ -23,16 +24,17 @@ export type Outgoing = {
   connection?: Connection;
   to: string; // +92...
   personId?: string | null;
-  source: "staff" | "reminder" | "danger_reply" | "auto_reply" | "staff_alert" | "system" | "ai_reply" | "ai_handoff";
+  source: "staff" | "reminder" | "danger_reply" | "auto_reply" | "staff_alert" | "system" | "ai_reply" | "ai_handoff" | "ai_report";
   text?: string;
   template?: { name: string; params: string[] };
   reminderId?: string | null;
   sentBy?: string | null;
   existingId?: string; // a staff reply already inserted (queued) through RLS
+  /** A doctor's recording (voice_clips), sent as a voice note. */
+  voice?: { clipId: string; url: string; mime: string };
   kbEntryIds?: string[]; // ai_reply: approved knowledge base entries used
 };
 
-const API_VERSION = () => process.env.WHATSAPP_API_VERSION || "v21.0";
 const WASENDER_URL = () => process.env.WASENDER_API_URL || "https://www.wasenderapi.com/api/send-message";
 /** Wasender ids are prefixed so they never collide with Meta's wamid values. */
 export const wasenderId = (id: string | number) => `ws:${id}`;
@@ -46,7 +48,9 @@ export function sendingAllowed(to: string): boolean {
 type Result = { status: "sent" | "failed"; error?: string; wa_message_id?: string };
 
 async function sendMeta(phoneNumberId: string, token: string, m: Outgoing): Promise<Result> {
-  const payload = m.template
+  const payload = m.voice
+    ? { messaging_product: "whatsapp", to: m.to.replace(/^\+/, ""), type: "audio", audio: { link: m.voice.url, ...(m.voice.mime === "audio/ogg" ? { voice: true } : {}) } }
+    : m.template
     ? {
         messaging_product: "whatsapp", to: m.to.replace(/^\+/, ""), type: "template",
         template: {
@@ -55,7 +59,7 @@ async function sendMeta(phoneNumberId: string, token: string, m: Outgoing): Prom
         },
       }
     : { messaging_product: "whatsapp", to: m.to.replace(/^\+/, ""), type: "text", text: { body: (m.text ?? "").slice(0, 4096), preview_url: false } };
-  const res = await fetch(`https://graph.facebook.com/${API_VERSION()}/${phoneNumberId}/messages`, {
+  const res = await fetch(`${graphBase()}/${graphVersion()}/${phoneNumberId}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -68,11 +72,11 @@ async function sendMeta(phoneNumberId: string, token: string, m: Outgoing): Prom
   return { status: "sent", wa_message_id: json.messages[0].id };
 }
 
-async function sendWasender(apiKey: string, body: string, to: string): Promise<Result> {
+async function sendWasender(apiKey: string, body: { text: string } | { audioUrl: string }, to: string): Promise<Result> {
   const res = await fetch(WASENDER_URL(), {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ to, text: body.slice(0, 4096) }),
+    body: JSON.stringify({ to, ...body }),
     signal: AbortSignal.timeout(10_000),
   });
   const json = (await res.json().catch(() => ({}))) as { success?: boolean; data?: { msgId?: string | number }; message?: string; retry_after?: number };
@@ -92,7 +96,7 @@ export async function sendAndLog(db: SupabaseClient, m: Outgoing): Promise<{ id:
   if (!id) {
     const { data, error } = await db.from("messages").insert({
       clinic_id: m.clinicId, person_id: m.personId ?? null, phone: m.to, direction: "out",
-      kind: m.template && !plain ? "template" : "text",
+      kind: m.voice ? "audio" : m.template && !plain ? "template" : "text", voice_clip_id: m.voice?.clipId ?? null,
       body: plain ?? m.text ?? (m.template ? m.template.params.join(" | ").slice(0, 4096) : null),
       template_name: m.template?.name ?? null, source: m.source, status: "queued",
       reminder_id: m.reminderId ?? null, sent_by: m.sentBy ?? null, kb_entry_ids: m.kbEntryIds?.length ? m.kbEntryIds : null,
@@ -114,7 +118,7 @@ export async function sendAndLog(db: SupabaseClient, m: Outgoing): Promise<{ id:
   try {
     const r = conn.provider === "meta"
       ? await sendMeta(conn.phoneNumberId, token!, m)
-      : await sendWasender(conn.apiKey, plain ?? m.text ?? "", m.to);
+      : await sendWasender(conn.apiKey, m.voice ? { audioUrl: m.voice.url } : { text: (plain ?? m.text ?? "").slice(0, 4096) }, m.to);
     return finish(r.status, { error: r.error, wa_message_id: r.wa_message_id });
   } catch {
     return finish("failed", { error: "Network error or timeout" });

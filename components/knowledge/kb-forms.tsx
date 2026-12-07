@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
-import { addStarterEntries, saveKbEntry, setAiEnabled, setKbStatus } from "@/app/(staff)/dashboard/knowledge/actions";
+import { addStarterEntries, saveKbEntry, setAiEnabled, setDoctorTools, setKbStatus } from "@/app/(staff)/dashboard/knowledge/actions";
 import { Field, SelectField } from "@/components/app/field";
 import { useT } from "@/components/i18n/lang";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -83,6 +83,24 @@ export function StarterButton() {
       <Button type="submit" variant="outline" disabled={pending} className="h-10 self-start rounded-full px-5">
         {pending ? t("Adding…") : t("Add 10 starter answers (as drafts)")}
       </Button>
+    </form>
+  );
+}
+
+export function DoctorToolsToggle({ enabled, canChange }: { enabled: boolean; canChange: boolean }) {
+  const t = useT();
+  const [state, action, pending] = useActionState(setDoctorTools, undefined);
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <Feedback state={state} />
+      <input type="hidden" name="enabled" value={enabled ? "false" : "true"} />
+      {canChange ? (
+        <Button type="submit" disabled={pending} variant={enabled ? "outline" : "default"} className="h-10 self-start rounded-full px-5">
+          {pending ? t("Saving…") : enabled ? t("Turn the doctor tools off") : t("Turn the doctor tools on")}
+        </Button>
+      ) : (
+        <p className="text-sm text-ink-soft">{t("Only the Clinic Admin can turn the doctor tools on or off.")}</p>
+      )}
     </form>
   );
 }

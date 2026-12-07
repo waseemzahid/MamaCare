@@ -1,22 +1,24 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, ArrowRight, Baby, CalendarDays, CheckCircle2, FileText, HeartPulse, Plus, Ruler, Stethoscope, Syringe, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Baby, CalendarDays, CheckCircle2, HeartPulse, Plus, Ruler, Stethoscope, Syringe, Users } from "lucide-react";
+import { VisitSummary } from "@/components/ai/visit-summary";
 import { BookAppointmentForm } from "@/components/appointments/appointment-forms";
 import { LineChart, type Point } from "@/components/charts/line-chart";
 import { GrowthForm, MarkGivenForm, OptionalVaccineForm } from "@/components/child/child-forms";
+import { ReportList } from "@/components/visits/report-list";
 import { ReportUploader } from "@/components/visits/report-uploader";
 import { APPT_STATUS_LABEL, APPT_STATUS_TONE, PURPOSE_LABEL, formatTime } from "@/lib/appointments";
 import { DELIVERY_MODE_LABEL, VACCINE_STATE_LABEL, VACCINE_STATE_TONE, ageInMonths, vaccineState } from "@/lib/child";
 import { pkToday } from "@/lib/pregnancy";
-import { REPORT_KIND_LABEL, vitalFlags } from "@/lib/visits";
+import { vitalFlags } from "@/lib/visits";
 import { EmptyState, Panel } from "@/components/app/panel";
 import { StatusChip } from "@/components/app/status-chip";
 import { buttonVariants } from "@/components/ui/button";
 import { AddMemberForm, ConditionForm, ConditionToggle, ConsentForm, UnlinkButton } from "@/components/patients/family-forms";
 import { EditPatientForm } from "@/components/patients/patient-form";
 import { GaBar } from "@/components/pregnancy/ga-bar";
-import { BILLING_ROLES, clinicHasPro, isClinical, requirePatientAccess, ULTRASOUND_WRITE_ROLES } from "@/lib/auth/guards";
+import { BILLING_ROLES, clinicHasPro, doctorToolsOn, isClinical, requirePatientAccess, ULTRASOUND_WRITE_ROLES } from "@/lib/auth/guards";
 import { PatientBilling } from "@/components/billing/patient-billing";
 import { CONDITION_LABEL, RELATION_LABEL, THALASSEMIA_LABEL, relationsOf, type RelRow } from "@/lib/family";
 import { formatDate } from "@/lib/labels";
@@ -251,6 +253,7 @@ async function Profile({ params, searchParams }: Props) {
             </Panel>
           )}
 
+          {recentVisits.length > 0 && (await doctorToolsOn()) && <VisitSummary personId={p.id} />}
           {clinical && (
             <Panel
               title={<span className="flex items-center gap-2"><Stethoscope className="size-5 text-terracotta" /> Visits and reports</span>}
@@ -276,19 +279,7 @@ async function Profile({ params, searchParams }: Props) {
                   })}
                 </ul>
               )}
-              {reports.length > 0 && (
-                <ul className="mb-4 flex flex-col gap-1 border-t border-border pt-3">
-                  {reports.map((r) => (
-                    <li key={r.id}>
-                      <a href={`/dashboard/reports/${r.id}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-blush/60">
-                        <FileText className="size-4 text-terracotta" />
-                        <span className="flex-1 font-medium text-plum">{r.title}</span>
-                        <span className="text-xs text-ink-soft">{r.report_date ? formatDate(r.report_date) : REPORT_KIND_LABEL[r.kind]}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <ReportList reports={reports} className="border-t border-border pt-3" />
               <ReportUploader clinicId={ctx.clinic.id} personId={p.id} />
             </Panel>
           )}

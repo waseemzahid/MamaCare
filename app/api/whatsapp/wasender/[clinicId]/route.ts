@@ -8,7 +8,7 @@ import { handleWasenderWebhook } from "@/lib/wa/wasender-webhook";
  * authentication. Off unless WASENDER_ENABLED=true.
  */
 // The AI assistant may take a few seconds per message.
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ clinicId: string }> }) {
   const { clinicId } = await params;

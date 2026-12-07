@@ -30,7 +30,12 @@ const FORBIDDEN = [
 ];
 export const forbiddenContent = (text: string) => FORBIDDEN.some((re) => re.test(text));
 
-const SIGN_KEYS = Object.keys(SIGN_LABELS) as DangerSign[];
+/** Signs the AI may report (critical_report comes only from the fixed limits in lab.ts). */
+export const SIGN_KEYS: DangerSign[] = (Object.keys(SIGN_LABELS) as DangerSign[]).filter((s) => s !== "critical_report");
+export const knownSigns = (signs: unknown): DangerSign[] => {
+  const known = (Array.isArray(signs) ? signs : []).filter((s): s is DangerSign => SIGN_KEYS.includes(s as DangerSign));
+  return known.length ? known : ["ai_flagged"];
+};
 
 type ModelOut = { danger: boolean; danger_signs: string[]; answer_found: boolean; used_entries: number[]; reply: string };
 
@@ -99,10 +104,7 @@ export async function askAssistant(db: SupabaseClient, input: { clinicId: string
 
   const out = await generateJson<ModelOut>({ system: SYSTEM, prompt, schema: SCHEMA });
 
-  if (out.danger) {
-    const signs = (out.danger_signs ?? []).filter((s): s is DangerSign => SIGN_KEYS.includes(s as DangerSign));
-    return { kind: "danger", signs: signs.length ? signs : ["ai_flagged"] };
-  }
+  if (out.danger) return { kind: "danger", signs: knownSigns(out.danger_signs) };
   const used = [...new Set((out.used_entries ?? []).filter((n) => Number.isInteger(n) && n >= 1 && n <= entries.length))];
   const reply = (out.reply ?? "").trim();
   if (!out.answer_found || !entries.length || !used.length || !reply) return { kind: "handoff", reason: "not in the knowledge base" };

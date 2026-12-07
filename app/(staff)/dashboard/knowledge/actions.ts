@@ -88,6 +88,28 @@ export async function addStarterEntries(): Promise<ActionState> {
   return { ok: true, message: `${rows.length} starter entries added as drafts. A doctor must read and approve each one.` };
 }
 
+/** Switches a doctor's recording off (doctor or Clinic Admin). A recording is never switched back on; record a new one. */
+export async function removeVoiceClip(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  await requireKbEditor();
+  const id = text(fd, "id");
+  if (!UUID.test(id)) return { error: "Recording not found." };
+  const { data, error } = await (await createClient()).from("voice_clips").update({ active: false }).eq("id", id).select("id");
+  if (error || !data?.length) return { error: "Recording not found." };
+  revalidatePath("/dashboard/knowledge");
+  return { ok: true, message: "Recording removed." };
+}
+
+/** Clinic Admin turns the AI tools for doctors on or off (RLS: Clinic Admin, aal2). */
+export async function setDoctorTools(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const ctx = await requireKbEditor();
+  if (ctx.staff.role !== "clinic_admin") return { error: "Only the Clinic Admin can turn the doctor tools on or off." };
+  const doctor_tools = text(fd, "enabled") === "true";
+  const { error } = await (await createClient()).from("clinic_ai_settings").upsert({ clinic_id: ctx.clinic.id, doctor_tools }, { onConflict: "clinic_id" });
+  if (error) return { error: ruleErrorMessage(error) };
+  revalidatePath("/dashboard/knowledge");
+  return { ok: true, message: doctor_tools ? "The AI tools for doctors are on." : "The AI tools for doctors are off." };
+}
+
 /** Clinic Admin turns the assistant on or off (RLS: Clinic Admin, aal2). */
 export async function setAiEnabled(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const ctx = await requireKbEditor();

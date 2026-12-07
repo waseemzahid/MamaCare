@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { submitKeepingValues } from "@/lib/forms";
 import { Plus, X } from "lucide-react";
+import { VoiceToRecord, type Draft } from "@/components/ai/voice-to-record";
 import { Field, SelectField } from "@/components/app/field";
 import { Panel } from "@/components/app/panel";
+import { useT } from "@/components/i18n/lang";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { saveVisit } from "@/app/(staff)/dashboard/visits/actions";
@@ -17,7 +19,9 @@ export type VisitDefaults = {
   complaints?: string | null; notes?: string | null; advice?: string | null; next_visit_on?: string | null; prescription?: RxItem[];
 };
 
-const EMPTY: RxItem = { medicine: "", dose: "", frequency: "", duration: "", instructions: "" };
+type Row = RxItem & { key: number; ai?: boolean };
+let nextKey = 1;
+const row = (r?: RxItem, ai?: boolean): Row => ({ medicine: "", dose: "", frequency: "", duration: "", instructions: "", ...r, key: nextKey++, ai });
 
 function TextArea({ label, name, defaultValue, rows = 2, placeholder, error }: { label: string; name: string; defaultValue?: string | null; rows?: number; placeholder?: string; error?: string }) {
   return (
@@ -31,23 +35,51 @@ function TextArea({ label, name, defaultValue, rows = 2, placeholder, error }: {
 }
 
 export function VisitForm({
-  personId, pregnancyId, appointmentId, canPrescribe, pregnant, visit,
+  personId, pregnancyId, appointmentId, canPrescribe, pregnant, visit, voiceDraft,
 }: {
-  personId: string; pregnancyId?: string; appointmentId?: string; canPrescribe: boolean; pregnant: boolean; visit?: VisitDefaults;
+  personId: string; pregnancyId?: string; appointmentId?: string; canPrescribe: boolean; pregnant: boolean; visit?: VisitDefaults; voiceDraft?: boolean;
 }) {
   const [state, action, pending] = useActionState(saveVisit, undefined);
-  const [rx, setRx] = useState<RxItem[]>(visit?.prescription?.length ? visit.prescription : [EMPTY]);
+  const [rx, setRx] = useState<Row[]>(() => (visit?.prescription?.length ? visit.prescription.map((r) => row(r)) : [row()]));
+  const [rxChecked, setRxChecked] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const aiRx = rx.some((r) => r.ai);
+  const edit = (key: number, k: keyof RxItem, value: string) => { setRxChecked(false); setRx((rows) => rows.map((r) => (r.key === key ? { ...r, [k]: value } : r))); };
+
+  /** Puts a spoken draft into EMPTY fields only. Returns the fields that already had a value and were left alone. */
+  function applyDraft(d: Draft): string[] {
+    const kept: string[] = [];
+    const input = (name: string) => formRef.current?.elements.namedItem(name) as HTMLInputElement | null;
+    // A pair belongs together: never mix a typed and a spoken number.
+    const bpTyped = Boolean(input("bp_systolic")?.value || input("bp_diastolic")?.value);
+    const sugarTyped = Boolean(input("blood_sugar")?.value);
+    for (const [name, value] of Object.entries(d.fields)) {
+      const box = input(name);
+      if (!box) continue;
+      const taken = name.startsWith("bp_") ? bpTyped : name === "sugar_type" ? sugarTyped : Boolean(box.value);
+      if (!taken) box.value = value;
+      else if (box.value !== value) kept.push(name);
+    }
+    if (canPrescribe && d.prescription.length) {
+      setRxChecked(false);
+      setRx((rows) => [...rows.filter((r) => r.medicine || r.dose || r.instructions), ...d.prescription.map((r) => row(r, true))].slice(0, 30));
+    }
+    return kept;
+  }
+  const t = useT();
   const e = state?.fieldErrors ?? {};
   const v = visit ?? {};
   const today = pkToday();
 
   return (
-    <form onSubmit={submitKeepingValues(action)} className="flex flex-col gap-6">
+    <form ref={formRef} onSubmit={submitKeepingValues(action)} className="flex flex-col gap-6">
       {visit?.id && <input type="hidden" name="visit_id" value={visit.id} />}
       <input type="hidden" name="person_id" value={personId} />
       {pregnancyId && <input type="hidden" name="pregnancy_id" value={pregnancyId} />}
       {appointmentId && <input type="hidden" name="appointment_id" value={appointmentId} />}
       {state?.error && <Alert variant="destructive"><AlertDescription>{state.error}</AlertDescription></Alert>}
+
+      {voiceDraft && <VoiceToRecord personId={personId} onDraft={applyDraft} />}
 
       <Panel title="Vitals" description="Leave blank what was not measured.">
         <div className="grid gap-4 sm:grid-cols-4">
@@ -83,19 +115,26 @@ export function VisitForm({
           <datalist id="rx-frequencies">{FREQUENCIES.map((f) => <option key={f} value={f} />)}</datalist>
           <div className="flex flex-col gap-3">
             {rx.map((r, i) => (
-              <div key={i} className="grid gap-2 rounded-xl bg-cream p-3 ring-1 ring-border sm:grid-cols-[2fr_1fr_1.4fr_1fr_auto]">
-                <input name="rx_medicine" aria-label={`Medicine ${i + 1}`} placeholder="Medicine, e.g. Tab. Folic acid 5 mg" defaultValue={r.medicine} className="h-10 rounded-lg border border-input bg-white px-3 text-sm text-plum outline-none" />
-                <input name="rx_dose" aria-label={`Dose ${i + 1}`} placeholder="Dose, e.g. 1 tab" defaultValue={r.dose} className="h-10 rounded-lg border border-input bg-white px-3 text-sm text-plum outline-none" />
-                <input name="rx_frequency" list="rx-frequencies" aria-label={`Frequency ${i + 1}`} placeholder="How often" defaultValue={r.frequency} className="h-10 rounded-lg border border-input bg-white px-3 text-sm text-plum outline-none" />
-                <input name="rx_duration" aria-label={`Duration ${i + 1}`} placeholder="e.g. 30 days" defaultValue={r.duration} className="h-10 rounded-lg border border-input bg-white px-3 text-sm text-plum outline-none" />
-                <button type="button" aria-label={`Remove medicine ${i + 1}`} onClick={() => setRx(rx.length > 1 ? rx.filter((_, j) => j !== i) : [EMPTY])}
+              <div key={r.key} className={`grid gap-2 rounded-xl p-3 ring-1 ${r.ai ? "bg-amber-soft ring-amber-ink/40" : "bg-cream ring-border"} sm:grid-cols-[2fr_1fr_1.4fr_1fr_auto]`}>
+                <input name="rx_medicine" aria-label={`Medicine ${i + 1}`} placeholder="Medicine, e.g. Tab. Folic acid 5 mg" value={r.medicine} onChange={(ev) => edit(r.key, "medicine", ev.target.value)} className="h-10 rounded-lg border border-input bg-white px-3 text-sm text-plum outline-none" />
+                <input name="rx_dose" aria-label={`Dose ${i + 1}`} placeholder="Dose, e.g. 1 tab" value={r.dose} onChange={(ev) => edit(r.key, "dose", ev.target.value)} className="h-10 rounded-lg border border-input bg-white px-3 text-sm text-plum outline-none" />
+                <input name="rx_frequency" list="rx-frequencies" aria-label={`Frequency ${i + 1}`} placeholder="How often" value={r.frequency} onChange={(ev) => edit(r.key, "frequency", ev.target.value)} className="h-10 rounded-lg border border-input bg-white px-3 text-sm text-plum outline-none" />
+                <input name="rx_duration" aria-label={`Duration ${i + 1}`} placeholder="e.g. 30 days" value={r.duration} onChange={(ev) => edit(r.key, "duration", ev.target.value)} className="h-10 rounded-lg border border-input bg-white px-3 text-sm text-plum outline-none" />
+                <button type="button" aria-label={`Remove medicine ${i + 1}`} onClick={() => setRx(rx.length > 1 ? rx.filter((x) => x.key !== r.key) : [row()])}
                   className="flex size-10 items-center justify-center rounded-lg text-ink-soft hover:bg-terracotta-soft hover:text-terracotta"><X className="size-4" /></button>
-                <input name="rx_instructions" aria-label={`Instructions ${i + 1}`} placeholder="Instructions, e.g. after meal" defaultValue={r.instructions} className="h-10 rounded-lg border border-input bg-white px-3 text-sm text-plum outline-none sm:col-span-4" />
+                <input name="rx_instructions" aria-label={`Instructions ${i + 1}`} placeholder="Instructions, e.g. after meal" value={r.instructions} onChange={(ev) => edit(r.key, "instructions", ev.target.value)} className="h-10 rounded-lg border border-input bg-white px-3 text-sm text-plum outline-none sm:col-span-4" />
               </div>
             ))}
-            <Button type="button" variant="outline" className="w-fit rounded-full" onClick={() => setRx([...rx, EMPTY])} disabled={rx.length >= 30}>
+            <Button type="button" variant="outline" className="w-fit rounded-full" onClick={() => setRx([...rx, row()])} disabled={rx.length >= 30}>
               <Plus className="size-4" /> Add medicine
             </Button>
+            {aiRx && (
+              <label className="flex items-start gap-2 rounded-xl bg-amber-soft px-3 py-2 text-sm font-medium text-amber-ink">
+                <input type="hidden" name="ai_rx" value="1" />
+                <input type="checkbox" name="rx_checked" className="mt-0.5 size-4" checked={rxChecked} onChange={(ev) => setRxChecked(ev.target.checked)} />
+                {t("AI wrote the highlighted medicines. I have checked every medicine, dose and duration.")}
+              </label>
+            )}
             <TextArea label="Advice" name="advice" defaultValue={v.advice} placeholder="Diet, rest, warning signs to come back for" error={e.advice} />
           </div>
         </Panel>

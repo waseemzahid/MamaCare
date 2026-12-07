@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireClinicalAccess } from "@/lib/auth/guards";
+import { asLabValues } from "@/lib/ai/lab";
+import { requireClinicalAccess, requireKbEditor } from "@/lib/auth/guards";
 import { dbErrorMessage, type ActionState } from "@/lib/actions";
 import { daysBetween, pkToday } from "@/lib/pregnancy";
 import { createClient } from "@/lib/supabase/server";
@@ -59,6 +60,9 @@ export async function saveVisit(_prev: ActionState, fd: FormData): Promise<Actio
   const advice = long("advice", 2000);
   const prescription = readRx(fd);
   if (prescription.length && !canPrescribe) return { error: "Only a doctor can write a prescription." };
+  if (prescription.length && text(fd, "ai_rx") && fd.get("rx_checked") !== "on") {
+    return { error: "AI wrote part of this prescription. Check every medicine, then tick the box." };
+  }
 
   if (!visitId && !UUID.test(personId)) return { error: "Patient not found." };
   if (Object.keys(errors).length) return { fieldErrors: errors, error: "Please check the highlighted fields." };
@@ -108,6 +112,27 @@ export async function saveVisit(_prev: ActionState, fd: FormData): Promise<Actio
   revalidatePath(`/dashboard/visits/${id}`);
   if (visitId) return { ok: true, message: "Visit saved." };
   redirect(`/dashboard/visits/${id}?saved=1`);
+}
+
+/** Saves report values the AI read, after the doctor compared them with the report. RLS: doctor or Clinic Admin (aal2). */
+export async function saveReportValues(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  await requireKbEditor();
+  const reportId = text(fd, "report_id");
+  if (!UUID.test(reportId)) return { error: "Report not found." };
+  if (fd.get("checked") !== "on") return { error: "Compare every value with the report first, then tick the box." };
+  let raw: unknown = null;
+  try { raw = JSON.parse(String(fd.get("values") ?? "")); } catch { /* handled below */ }
+  const values = asLabValues(raw);
+  if (!values.length) return { error: "There are no values to save." };
+  const supabase = await createClient();
+  const { data: report } = await supabase.from("reports").select("person_id, visit_id, pregnancy_id").eq("id", reportId).maybeSingle();
+  if (!report) return { error: "Report not found." };
+  const { error } = await supabase.from("report_extractions").insert({ report_id: reportId, values });
+  if (error) return { error: dbErrorMessage(error) };
+  revalidatePath(`/dashboard/patients/${report.person_id}`);
+  if (report.visit_id) revalidatePath(`/dashboard/visits/${report.visit_id}`);
+  if (report.pregnancy_id) revalidatePath(`/dashboard/pregnancies/${report.pregnancy_id}`);
+  return { ok: true, message: "Values saved." };
 }
 
 /** Records a report after the browser uploaded the file to <clinic_id>/<person_id>/... */

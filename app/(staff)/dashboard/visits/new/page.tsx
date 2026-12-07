@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { VisitForm } from "@/components/visits/visit-form";
-import { requireClinicalAccess } from "@/lib/auth/guards";
+import { VisitSummary } from "@/components/ai/visit-summary";
+import { doctorToolsOn, requireClinicalAccess } from "@/lib/auth/guards";
 import { patientNo } from "@/lib/patients";
 import { formatGa, gestationalAge, workingEdd } from "@/lib/pregnancy";
 import { createClient } from "@/lib/supabase/server";
@@ -31,6 +32,7 @@ async function NewVisit({ searchParams }: { searchParams: Search }) {
     supabase.from("pregnancies").select("id, edd_by_lmp, ultrasound_edd").eq("person_id", person).eq("status", "active").maybeSingle(),
   ]);
   if (!p) notFound();
+  const tools = await doctorToolsOn();
   const { edd } = preg ? workingEdd(preg) : { edd: null };
   const ga = edd ? gestationalAge(edd) : null;
   const appt = appointment && /^[0-9a-f-]{36}$/i.test(appointment) ? appointment : undefined;
@@ -45,12 +47,14 @@ async function NewVisit({ searchParams }: { searchParams: Search }) {
         title={p.full_name}
         description={ga ? `Antenatal visit at ${formatGa(ga)}. Saved to the active pregnancy record.` : "General visit."}
       />
-      <div className="max-w-4xl">
+      <div className="flex max-w-4xl flex-col gap-6">
+        {tools && <VisitSummary personId={p.id} />}
         <VisitForm
           personId={p.id}
           pregnancyId={preg?.id}
           appointmentId={appt}
           pregnant={Boolean(preg)}
+          voiceDraft={tools}
           canPrescribe={ctx.staff.role === "doctor" || ctx.staff.role === "clinic_admin"}
         />
       </div>

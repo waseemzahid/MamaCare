@@ -8,6 +8,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { assertFakeDataTarget, env } from "./lib/env";
 import { STARTER_KB } from "../lib/ai/starter-kb";
+import { writeOggOpus } from "../lib/audio/webm-to-ogg";
 import { passwordFor } from "./lib/passwords";
 import {
   SEED_CLINICS, SEED_CONSENTS, SEED_FAMILIES, SEED_MEDICAL_HISTORY, SEED_PERSONS, SEED_PREGNANCIES,
@@ -15,6 +16,7 @@ import {
   APPOINTMENT_A3_ID, APPOINTMENT_A_ID, APPOINTMENT_B_ID, BABY_AGE_DAYS, BABY_A_ID, CLINIC_A_ID, CLINIC_B_ID,
   COMMISSION_A_ID, INVOICE_A3_ID, INVOICE_A_ID, INVOICE_B_ID, PACKAGE_A_IDS, PACKAGE_B_ID, PRODUCT_A_IDS, PRODUCT_B_ID, SAVINGS_A_ID,
   MESSAGE_A_ID, MESSAGE_A_DANGER_ID, MESSAGE_B_ID, ALERT_A_ID, ALERT_B_ID, KB_A_IDS, KB_A_DRAFT_ID, KB_B_ID,
+  VOICE_MSG_A_ID, VOICE_MSG_B_ID, MEDIA_A_ID, MEDIA_B_ID, CLIP_A_ID, CLIP_B_ID, REPORT_A_ID, REPORT_B_ID, EXTRACTION_A_ID, EXTRACTION_B_ID,
   ULTRASOUND_A_ID, ULTRASOUND_A_DRAFT_ID, ULTRASOUND_B_ID, ADDENDUM_A_ID, ADDENDUM_B_ID,
   DELIVERY_A_ID, PERSON_A3_ID, PERSON_A4_ID, PERSON_A_ID, PERSON_B_ID, PREGNANCY_A4_ID, PREGNANCY_A_ID, PREGNANCY_B_ID, VISIT_A_IDS,
 } from "./lib/fixtures";
@@ -284,12 +286,42 @@ async function main() {
       answer_ur: null, answer_en: "Fake: Clinic B is open 10 am to 6 pm, Monday to Saturday.", status: "approved", approved_by: doctorB, approved_at: approvedAt, embedding: null },
   ]), "knowledge base");
   check(await admin.from("clinic_ai_settings").upsert([
-    { clinic_id: CLINIC_A_ID, enabled: true }, { clinic_id: CLINIC_B_ID, enabled: false },
+    { clinic_id: CLINIC_A_ID, enabled: true, doctor_tools: true }, { clinic_id: CLINIC_B_ID, enabled: false, doctor_tools: false },
   ], { onConflict: "clinic_id" }), "AI settings");
   check(await admin.from("conversation_controls").upsert([
     { clinic_id: CLINIC_A_ID, phone: "+923000000001", ai_paused: false }, { clinic_id: CLINIC_B_ID, phone: "+923000000101", ai_paused: false },
   ], { onConflict: "clinic_id,phone" }), "conversation controls");
   console.log("  ✓ AI assistant: knowledge base (A approved + draft, B approved), A on, B off");
+
+  // Weeks 16-17 (FAKE): a voice note, a doctor's recording (one second of silence) and a report with checked values per clinic.
+  const silence = writeOggOpus(Buffer.from("OpusHead\x01\x01\x38\x01\x80\xbb\x00\x00\x00\x00\x00", "latin1"), Array.from({ length: 50 }, () => Buffer.from([0xf8, 0xff, 0xfe])));
+  const pdf = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
+  const twoDaysAgo = new Date(Date.now() - 2 * 86400_000).toISOString();
+  for (const c of [
+    { clinic: CLINIC_A_ID, person: PERSON_A_ID, phone: "+923000000001", msg: VOICE_MSG_A_ID, media: MEDIA_A_ID, clip: CLIP_A_ID, report: REPORT_A_ID, scan: EXTRACTION_A_ID, doctor: doctorA },
+    { clinic: CLINIC_B_ID, person: PERSON_B_ID, phone: "+923000000101", msg: VOICE_MSG_B_ID, media: MEDIA_B_ID, clip: CLIP_B_ID, report: REPORT_B_ID, scan: EXTRACTION_B_ID, doctor: doctorB },
+  ]) {
+    const once = { onConflict: "id", ignoreDuplicates: true, defaultToNull: false };
+    const base = { clinic_id: c.clinic };
+    const files = { media: [c.clinic, c.msg + ".ogg"].join("/"), clip: [c.clinic, c.clip + ".ogg"].join("/"), report: [c.clinic, c.person, c.report + ".pdf"].join("/") };
+    check(await admin.storage.from("wa-media").upload(files.media, silence, { contentType: "audio/ogg", upsert: true }), "voice note file");
+    check(await admin.storage.from("voice-clips").upload(files.clip, silence, { contentType: "audio/ogg", upsert: true }), "recording file");
+    check(await admin.storage.from("reports").upload(files.report, pdf, { contentType: "application/pdf", upsert: true }), "report file");
+    check(await admin.from("messages").upsert({ ...base, id: c.msg, person_id: c.person, phone: c.phone, direction: "in", source: "patient", status: "received", kind: "audio",
+      wa_message_id: "wamid.FAKE-VOICE-" + c.msg.slice(0, 2), created_at: twoDaysAgo }, once), "voice note");
+    check(await admin.from("message_media").upsert({ ...base, id: c.media, message_id: c.msg, kind: "audio", storage_path: files.media, mime_type: "audio/ogg", size_bytes: silence.length,
+      transcript: "Fake: اگلی اپائنٹمنٹ کب ہے؟" }, once), "voice note details");
+    const { count } = await admin.from("voice_clips").select("id", { count: "exact", head: true }).eq("id", c.clip).eq("clinic_id", c.clinic).eq("active", true);
+    if (!count) {
+      // Replaced or removed while trying things out: start again from the seeded recording.
+      await admin.from("messages").delete().eq("clinic_id", c.clinic).eq("voice_clip_id", c.clip);
+      await admin.from("voice_clips").delete().eq("id", c.clip).eq("clinic_id", c.clinic);
+      check(await admin.from("voice_clips").insert({ ...base, id: c.clip, purpose: "handoff", storage_path: files.clip, mime_type: "audio/ogg", size_bytes: silence.length, created_by: c.doctor }), "recording");
+    }
+    check(await admin.from("reports").upsert({ ...base, id: c.report, person_id: c.person, kind: "lab", title: "Fake CBC report", storage_path: files.report, mime_type: "application/pdf", size_bytes: pdf.length, uploaded_by: c.doctor }, once), "report");
+    check(await admin.from("report_extractions").upsert({ ...base, id: c.scan, report_id: c.report, confirmed_by: c.doctor, values: [{ test: "Hb", value: "11.4", unit: "g/dL", range: "11 - 15" }] }, once), "report values");
+  }
+  console.log("  ✓ voice note, doctor's recording and checked report values in each clinic");
 
   console.log("Done. Fake accounts sign in with an authenticator app (or an emailed code kept in dev_mail_outbox; .test mail is never sent).");
 }

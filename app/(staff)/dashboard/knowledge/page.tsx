@@ -6,7 +6,8 @@ import { EmptyState, Panel } from "@/components/app/panel";
 import { StatCard } from "@/components/app/stat-card";
 import { StatusChip } from "@/components/app/status-chip";
 import { Tx } from "@/components/i18n/lang";
-import { AiToggle, KbEntryForm, KbStatusButton, StarterButton } from "@/components/knowledge/kb-forms";
+import { VoiceClip } from "@/components/ai/voice-clip";
+import { AiToggle, DoctorToolsToggle, KbEntryForm, KbStatusButton, StarterButton } from "@/components/knowledge/kb-forms";
 import { KB_TOPICS } from "@/lib/ai/kb-topics";
 import { aiConfigured } from "@/lib/ai/gemini";
 import { requireKbEditor } from "@/lib/auth/guards";
@@ -41,9 +42,10 @@ async function Knowledge({ searchParams }: { searchParams: Search }) {
   const { tab: rawTab } = await searchParams;
   const tab = TABS.some((t) => t.k === rawTab) ? rawTab! : "approved";
   const supabase = await createClient(); // RLS: own clinic
-  const [{ data: entries }, { data: settings }] = await Promise.all([
+  const [{ data: entries }, { data: settings }, { data: clips }] = await Promise.all([
     supabase.from("kb_entries").select("id, topic, question, answer_ur, answer_en, status, approved_by, approved_at, updated_at").order("topic").order("question").limit(500),
-    supabase.from("clinic_ai_settings").select("enabled").maybeSingle(),
+    supabase.from("clinic_ai_settings").select("enabled, doctor_tools").maybeSingle(),
+    supabase.from("voice_clips").select("id, purpose, kb_entry_id").eq("active", true).limit(600),
   ]);
   const all = entries ?? [];
   const count = (s: string) => all.filter((e) => e.status === s).length;
@@ -52,6 +54,7 @@ async function Knowledge({ searchParams }: { searchParams: Search }) {
   const { data: staff } = approverIds.length
     ? await supabase.from("staff").select("user_id, name").in("user_id", approverIds)
     : { data: [] as { user_id: string; name: string }[] };
+  const clipFor = (purpose: string, entryId: string | null = null) => clips?.find((c) => c.purpose === purpose && c.kb_entry_id === entryId)?.id;
   const isDoctor = ctx.staff.role === "doctor";
   const enabled = Boolean(settings?.enabled);
   const serverReady = aiConfigured();
@@ -79,6 +82,27 @@ async function Knowledge({ searchParams }: { searchParams: Search }) {
           <StatCard label="Approved answers" value={count("approved")} hint="Used by the AI" tone="teal" />
           <StatCard label="Waiting for a doctor" value={count("draft")} hint="Not used yet" tone="amber" />
         </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Voice replies" description="When a patient sends a voice note, she gets the text reply and then your recording. Only a doctor's own voice is used, never computer speech.">
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <p className="text-sm font-medium text-plum"><Tx>Danger sign: go to hospital now, or call the clinic</Tx></p>
+              <VoiceClip purpose="danger" clipId={clipFor("danger")} isDoctor={isDoctor} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <p className="text-sm font-medium text-plum"><Tx>No answer found: the doctor is being informed</Tx></p>
+              <VoiceClip purpose="handoff" clipId={clipFor("handoff")} isDoctor={isDoctor} />
+            </div>
+          </div>
+        </Panel>
+        <Panel title="AI tools for doctors" description="Speak a visit, read values from a report, and summarise earlier visits. The AI only prepares a draft; the doctor checks and saves it.">
+          <div className="flex flex-col gap-3">
+            <p className="text-sm font-medium text-plum"><Tx>{settings?.doctor_tools ? "On for doctors and the Clinic Admin." : "Off."}</Tx></p>
+            <DoctorToolsToggle enabled={Boolean(settings?.doctor_tools)} canChange={ctx.staff.role === "clinic_admin"} />
+          </div>
+        </Panel>
       </div>
 
       <Panel title="Add an answer" description={isDoctor ? "You can approve it straight away." : "A doctor must approve it before the AI uses it."}>
@@ -127,6 +151,9 @@ async function Knowledge({ searchParams }: { searchParams: Search }) {
                 {e.answer_ur && <p className="whitespace-pre-line rounded-xl bg-cream p-3 text-sm text-plum" dir="rtl" lang="ur">{e.answer_ur}</p>}
                 {e.answer_en && <p className="whitespace-pre-line rounded-xl bg-cream p-3 text-sm text-plum">{e.answer_en}</p>}
               </div>
+              {e.status === "approved" && (
+                <div className="mt-3"><VoiceClip purpose="kb" entryId={e.id} clipId={clipFor("kb", e.id)} isDoctor={isDoctor} /></div>
+              )}
               {e.status !== "retired" && (
                 <details className="mt-3">
                   <summary className="text-sm font-medium text-teal"><Tx>Edit</Tx></summary>

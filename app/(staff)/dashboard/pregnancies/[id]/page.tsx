@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, Baby, CheckCircle2, FileText, Plus } from "lucide-react";
+import { ArrowLeft, Baby, CheckCircle2, Plus } from "lucide-react";
 import { DELIVERY_MODE_LABEL } from "@/lib/child";
 import { LineChart, type Point } from "@/components/charts/line-chart";
 import { buttonVariants } from "@/components/ui/button";
+import { ReportList } from "@/components/visits/report-list";
 import { ReportUploader } from "@/components/visits/report-uploader";
-import { REPORT_KIND_LABEL, vitalFlags } from "@/lib/visits";
+import { vitalFlags } from "@/lib/visits";
 import { Panel } from "@/components/app/panel";
 import { StatusChip } from "@/components/app/status-chip";
 import { GaBar } from "@/components/pregnancy/ga-bar";
@@ -217,19 +218,7 @@ async function Record({ params, searchParams }: Props) {
             </Panel>
           )}
           <Panel title="Reports" description="Lab and ultrasound reports for this pregnancy.">
-            {(reports ?? []).length > 0 && (
-              <ul className="mb-4 flex flex-col gap-1">
-                {(reports ?? []).map((r) => (
-                  <li key={r.id}>
-                    <a href={`/dashboard/reports/${r.id}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-blush/60">
-                      <FileText className="size-4 text-terracotta" />
-                      <span className="flex-1 font-medium text-plum">{r.title}</span>
-                      <span className="text-xs text-ink-soft">{r.report_date ? formatDate(r.report_date) : REPORT_KIND_LABEL[r.kind]}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ReportList reports={reports ?? []} />
             <ReportUploader clinicId={ctx.clinic.id} personId={mother!.id} pregnancyId={p.id} />
           </Panel>
           {active && (

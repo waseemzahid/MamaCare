@@ -41,10 +41,28 @@ export function handoffReply(clinic: string, phone: string | null): string {
   ].join("\n\n");
 }
 
+/** AI on, but the voice note, photo or file could not be understood. Staff see it under Needs doctor. */
+export function unclearReply(clinic: string, phone: string | null): string {
+  return [
+    "معذرت، آپ کا پیغام ٹھیک سے سمجھ نہیں آیا۔ ہم ڈاکٹر کو اطلاع دے رہے ہیں۔ ہو سکے تو لکھ کر بھیجیں یا کلینک کو کال کریں۔ ایمرجنسی میں (خون آنا، شدید درد، دورہ، پانی نکلنا، بچے کی حرکت کم ہونا) فوراً قریبی ہسپتال جائیں۔",
+    "Sorry, your message was not clear. I am informing the doctor. If you can, please type it or call the clinic. In an emergency (bleeding, severe pain, fits, leaking water, baby moving less) go to the nearest hospital now.",
+    `📞 ${callLine(clinic, phone)}`,
+  ].join("\n\n");
+}
+
+/** AI off: the voice note is saved and staff listen to it. */
+export function voiceSavedReply(clinic: string, phone: string | null): string {
+  return [
+    "آپ کا آواز والا پیغام مل گیا ہے۔ کلینک کی ٹیم اوقاتِ کار میں سنے گی۔ ایمرجنسی ہو تو انتظار نہ کریں، فوراً قریبی ہسپتال جائیں یا کلینک کو کال کریں۔",
+    "We received your voice note. The clinic team will listen to it during clinic hours. In an emergency do not wait: go to the nearest hospital now or call the clinic.",
+    `📞 ${callLine(clinic, phone)}`,
+  ].join("\n\n");
+}
+
 export function voiceReply(clinic: string, phone: string | null): string {
   return [
-    "معذرت، ابھی ہم آواز والے پیغام نہیں سن سکتے۔ براہِ کرم لکھ کر بھیجیں یا کلینک کو کال کریں۔ ایمرجنسی میں فوراً قریبی ہسپتال جائیں۔",
-    "Sorry, we cannot listen to voice notes yet. Please type your message or call the clinic. In an emergency go to the nearest hospital now.",
+    "معذرت، آپ کا آواز والا پیغام نہیں کھل سکا۔ براہِ کرم لکھ کر بھیجیں یا کلینک کو کال کریں۔ ایمرجنسی میں فوراً قریبی ہسپتال جائیں۔",
+    "Sorry, we could not open your voice note. Please type your message or call the clinic. In an emergency go to the nearest hospital now.",
     `📞 ${callLine(clinic, phone)}`,
   ].join("\n\n");
 }

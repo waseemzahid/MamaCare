@@ -97,6 +97,14 @@ export async function requireMessaging(): Promise<StaffContext> {
   return ctx;
 }
 
+/** AI tools for doctors (Week 17): doctor or Clinic Admin (aal2), and switched on by the Clinic Admin. The API routes check again. */
+export const doctorToolsOn = cache(async (): Promise<boolean> => {
+  const ctx = await requireStaff();
+  if (ctx.staff.role !== "doctor" && !isAdmin(ctx)) return false;
+  const { data } = await (await createClient()).from("clinic_ai_settings").select("doctor_tools").maybeSingle();
+  return Boolean(data?.doctor_tools);
+});
+
 /** Knowledge base editors (Section 5): Clinic Admin (aal2) and doctors. Only doctors approve (enforced in the database). */
 export const KB_ROLES: StaffRole[] = ["clinic_admin", "doctor"];
 

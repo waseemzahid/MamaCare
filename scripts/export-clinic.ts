@@ -22,7 +22,8 @@ const TABLES = [
   "staff", "families", "persons", "relationships", "medical_history", "consents", "pregnancies", "visits", "reports",
   "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders",
   "packages", "invoices", "savings_plans", "payments", "referral_commissions", "products", "stock_batches", "sales", "sale_items",
-  "ultrasound_reports", "ultrasound_addenda", "audit_log",
+  "ultrasound_reports", "ultrasound_addenda", "report_extractions", "messages", "message_media", "ai_alerts", "kb_entries", "voice_clips",
+  "clinic_ai_settings", "conversation_controls", "audit_log",
 ];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

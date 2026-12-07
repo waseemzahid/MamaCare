@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, CheckCircle2, FileText, MessageCircle, Printer } from "lucide-react";
+import { ArrowLeft, CheckCircle2, MessageCircle, Printer } from "lucide-react";
 import { Panel } from "@/components/app/panel";
 import { StatusChip } from "@/components/app/status-chip";
 import { buttonVariants } from "@/components/ui/button";
+import { ReportList } from "@/components/visits/report-list";
 import { ReportUploader } from "@/components/visits/report-uploader";
 import { VisitForm } from "@/components/visits/visit-form";
-import { requireClinicalAccess } from "@/lib/auth/guards";
+import { doctorToolsOn, requireClinicalAccess } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/labels";
 import { patientNo } from "@/lib/patients";
 import { addDays, daysBetween, formatGa, workingEdd } from "@/lib/pregnancy";
 import { createClient } from "@/lib/supabase/server";
-import { REPORT_KIND_LABEL, SUGAR_LABEL, asRx, vitalFlags } from "@/lib/visits";
+import { SUGAR_LABEL, asRx, vitalFlags } from "@/lib/visits";
 import { whatsappUrl } from "@/lib/whatsapp";
 
 export const metadata = { title: "Visit" };
@@ -154,7 +155,7 @@ async function Visit({ params, searchParams }: Props) {
           <details className="group rounded-2xl bg-paper ring-1 ring-border">
             <summary className="cursor-pointer px-5 py-4 font-semibold text-plum">Edit this visit</summary>
             <div className="px-5 pb-5">
-              <VisitForm personId={person!.id} pregnant={Boolean(preg)} canPrescribe={canPrescribe}
+              <VisitForm personId={person!.id} pregnant={Boolean(preg)} canPrescribe={canPrescribe} voiceDraft={await doctorToolsOn()}
                 visit={{ ...v, prescription: rx }} />
             </div>
           </details>
@@ -168,19 +169,7 @@ async function Visit({ params, searchParams }: Props) {
             </Panel>
           )}
           <Panel title="Reports from this visit">
-            {(reports ?? []).length > 0 && (
-              <ul className="mb-4 flex flex-col gap-1">
-                {(reports ?? []).map((r) => (
-                  <li key={r.id}>
-                    <a href={`/dashboard/reports/${r.id}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-blush/60">
-                      <FileText className="size-4 text-terracotta" />
-                      <span className="flex-1 font-medium text-plum">{r.title}</span>
-                      <span className="text-xs text-ink-soft">{REPORT_KIND_LABEL[r.kind]}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ReportList reports={reports ?? []} />
             <ReportUploader clinicId={ctx.clinic.id} personId={person!.id} pregnancyId={preg?.id} visitId={v.id} />
           </Panel>
         </div>

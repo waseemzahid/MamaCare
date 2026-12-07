@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
 }
 
 // The AI assistant may take a few seconds per message.
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   const raw = await req.text();
