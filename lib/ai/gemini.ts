@@ -9,6 +9,8 @@ import "server-only";
  */
 const BASE = () => (process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
 const MODEL = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
+/** Used when the main model is overloaded, rate-limited or too slow. */
+const FALLBACK_MODEL = () => process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite";
 const EMBED_MODEL = () => process.env.GEMINI_EMBED_MODEL || "gemini-embedding-001";
 export const EMBED_DIM = 768;
 
@@ -28,12 +30,20 @@ async function call(path: string, body: unknown, timeoutMs: number): Promise<unk
 
 /** One JSON answer that follows `schema` (Gemini structured output). `media`: one recording, photo or PDF, sent inline and not stored as a file at Google. */
 export async function generateJson<T>(opts: { system: string; prompt: string; schema: object; timeoutMs?: number; media?: { mime: string; bytes: Buffer } }): Promise<T> {
-  const json = (await call(`models/${MODEL()}:generateContent`, {
+  const body = {
     systemInstruction: { parts: [{ text: opts.system }] },
     contents: [{ role: "user", parts: [{ text: opts.prompt }, ...(opts.media ? [{ inlineData: { mimeType: opts.media.mime === "audio/mp4" ? "audio/m4a" : opts.media.mime, data: opts.media.bytes.toString("base64") } }] : [])] }],
     // Thinking counts towards the output limit, so leave room for it.
     generationConfig: { maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: "LOW" }, responseMimeType: "application/json", responseSchema: opts.schema },
-  }, opts.timeoutMs ?? 20_000)) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  };
+  // The two tries share the time limit, so a webhook never runs longer than before.
+  const half = (opts.timeoutMs ?? 20_000) / 2;
+  const json = (await call(`models/${MODEL()}:generateContent`, body, half).catch((e: unknown) => {
+    const message = e instanceof Error ? e.message : "";
+    if (message.startsWith("Gemini HTTP") && !/HTTP (?:404|429|50[0-9])/.test(message)) throw e; // bad key or request: no point repeating
+    console.warn("[ai] main model unavailable, using the fallback model");
+    return call(`models/${FALLBACK_MODEL()}:generateContent`, body, half);
+  })) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
   // Cut-off or blocked answers are not valid JSON, so JSON.parse below throws and the caller hands over to a person.
   const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
   return JSON.parse(text) as T; // throws on anything that is not the JSON we asked for

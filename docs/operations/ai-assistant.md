@@ -29,6 +29,7 @@ Safety nets in code (`lib/ai/assistant.ts`): a reply that names a medicine, dose
 | `AI_ASSISTANT_ENABLED` | `true` |
 | `GEMINI_API_KEY` | from Google AI Studio (aistudio.google.com → Get API key) |
 | `GEMINI_MODEL` | default `gemini-3.8-flash` (needs a Gemini 3 or newer model) |
+| `GEMINI_FALLBACK_MODEL` | default `gemini-3.5-flash-lite`; used when the main model is overloaded or slow |
 | `GEMINI_EMBED_MODEL` | default `gemini-embedding-001` (768 numbers) |
 
 **Free tier = fake data only.** Google may use free-tier data to improve its products. Real patients only with a paid (billing-enabled) key on the paid production project, after the legal review.

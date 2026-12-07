@@ -30,6 +30,7 @@ let ai: object | string = {}; // the answer about a recording or photo
 let assistant: object = {}; // the answer to a question in words
 let aiCalls: { media: string | null; prompt: string }[] = [];
 let sent: { path: string; body: Record<string, unknown> }[] = [];
+let mainModelStatus = 0; // e.g. 503: the main Gemini model is overloaded
 const decrypted: unknown[] = [];
 
 beforeAll(async () => {
@@ -42,6 +43,7 @@ beforeAll(async () => {
       const url = req.url ?? "";
       if (url.includes(":embedContent")) return void res.writeHead(500).end("{}");
       if (url.includes(":generateContent")) {
+        if (mainModelStatus && !url.includes("flash-lite")) return void res.writeHead(mainModelStatus).end("{}");
         const parts = JSON.parse(raw).contents[0].parts;
         aiCalls.push({ media: parts[1]?.inlineData?.mimeType ?? null, prompt: parts[0].text });
         const out = parts[1] ? ai : assistant;
@@ -322,6 +324,21 @@ describe("report photos", () => {
 
 describe("safety of the message pipeline", () => {
   beforeEach(reset);
+
+  it("main AI model overloaded: the fallback model answers; a refused key is not retried", async () => {
+    ai = { ...heard, transcript: "bohat khoon aa raha hai" };
+    try {
+      mainModelStatus = 503;
+      expect((await receive("audio")).alerts).toBe(1);
+      expect(aiCalls).toHaveLength(1);
+      mainModelStatus = 403;
+      await receive("audio");
+      expect(aiCalls).toHaveLength(1);
+      expect((await outs()).at(-1)!.source).toBe("ai_handoff");
+    } finally {
+      mainModelStatus = 0;
+    }
+  });
 
   it("a heavy sender no longer reaches the AI, but the danger rules still run", async () => {
     await service.from("messages").insert(Array.from({ length: 31 }, (_, i) => ({
