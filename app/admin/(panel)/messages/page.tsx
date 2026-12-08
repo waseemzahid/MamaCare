@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/app/page-header";
 import { EmptyState, Panel } from "@/components/app/panel";
@@ -17,7 +18,7 @@ export default function MessageUsagePage({ searchParams }: { searchParams: Searc
     <>
       <PageHeader eyebrow="Billing" title="WhatsApp usage"
         description="Messages per clinic for the month against each plan's message bundle. Counts only: message content is never visible here." />
-      <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <UsageTable searchParams={searchParams} />
       </Suspense>
     </>

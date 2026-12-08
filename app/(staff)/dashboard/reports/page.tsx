@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "cn";
@@ -29,7 +30,7 @@ export default function ReportsPage({ searchParams }: { searchParams: Search }) 
   return (
     <>
       <PageHeader eyebrow="Reports" title="Clinic dashboard" description="Income, new patients, deliveries and the patients who need a follow-up call." />
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <Reports searchParams={searchParams} />
       </Suspense>
     </>
@@ -125,10 +126,10 @@ async function Reports({ searchParams }: { searchParams: Search }) {
           </div>
           <div className="grid gap-6 lg:grid-cols-2">
             <Panel title="Daily income" description={`${monthLabel(safeMonth)} · ${t("money received, by day")}`}>
-              <IncomeChart bars={dailyBars(rows, safeMonth, to)} caption={`Daily income for ${monthLabel(safeMonth)}`} labelEvery={5} />
+              <IncomeChart bars={dailyBars(rows, safeMonth, to)} caption={`Daily income for ${monthLabel(safeMonth)}`} />
             </Panel>
             <Panel title="Monthly income" description="Last 12 months">
-              <IncomeChart bars={monthlyBars(rows, safeMonth, 12)} caption="Monthly income for the last 12 months" labelEvery={2} />
+              <IncomeChart bars={monthlyBars(rows, safeMonth, 12)} caption="Monthly income for the last 12 months" />
             </Panel>
           </div>
           <p className="-mt-3 text-xs text-ink-soft">{t("Income counts payments received (not voided) and completed dispensary sales. Savings moved onto an invoice is not counted twice.")}</p>
@@ -168,7 +169,7 @@ async function Reports({ searchParams }: { searchParams: Search }) {
         )}
       </Panel>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <Panel title={t("Missed check-ups ({n})", { n: missed.length })} description="Did not come and not booked again. Call to rebook." bodyClassName="p-0">
           {missed.length === 0 ? <p className="px-5 py-4 text-sm text-muted-foreground">{t("Nobody to call. Every missed visit has been rebooked.")}</p> : (
             <ul className="divide-y divide-border">

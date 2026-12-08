@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
 import { ChevronLeft, ChevronRight, Stethoscope } from "lucide-react";
 import { BookAppointmentForm, StatusButtons } from "@/components/appointments/appointment-forms";
@@ -21,7 +22,7 @@ export default function AppointmentsPage({ searchParams }: { searchParams: Searc
   return (
     <>
       <PageHeader eyebrow="Appointments" title="Queue and calendar" description="Check patients in to give them a token. Tokens follow arrival order." />
-      <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <Appointments searchParams={searchParams} />
       </Suspense>
     </>

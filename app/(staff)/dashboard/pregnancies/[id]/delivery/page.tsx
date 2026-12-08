@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -14,7 +15,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export default function DeliveryPage(props: Props) {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-blush" />}>
+    <Suspense fallback={<ListSkeleton />}>
       <Delivery {...props} />
     </Suspense>
   );

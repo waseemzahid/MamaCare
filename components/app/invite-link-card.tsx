@@ -10,11 +10,15 @@ export function InviteLinkCard({
   name,
   clinic,
   phone,
+  email,
+  emailed,
 }: {
   link: string;
   name: string;
   clinic: string;
   phone?: string | null;
+  email?: string;
+  emailed?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -25,6 +29,11 @@ export function InviteLinkCard({
           Send this link to {name} only. It works once and expires in 24 hours. It is not saved anywhere.
         </p>
       </div>
+      {email && (
+        <p role="status" className={emailed ? "text-sm font-medium text-teal" : "rounded-xl bg-amber-soft px-3 py-2 text-sm text-amber-ink"}>
+          {emailed ? `Emailed to ${email}. You can also share the link below.` : `The email to ${email} could not be sent. Share the link below instead.`}
+        </p>
+      )}
       <code className="block rounded-xl bg-white/80 px-3 py-2 font-mono text-xs break-all text-plum ring-1 ring-teal/20">{link}</code>
       <div className="flex flex-wrap gap-2">
         <a

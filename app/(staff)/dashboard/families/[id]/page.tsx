@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -17,7 +18,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export default function FamilyPage(props: Props) {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-blush" />}>
+    <Suspense fallback={<ListSkeleton />}>
       <Family {...props} />
     </Suspense>
   );
@@ -61,7 +62,7 @@ async function Family({ params }: Props) {
         {list.map((m) => {
           const r = relationsOf(m.id, (rels ?? []) as RelRow[], sexById);
           return (
-            <Link key={m.id} href={`/dashboard/patients/${m.id}`} className="flex flex-col gap-3 rounded-2xl bg-paper p-5 ring-1 ring-border transition hover:-translate-y-0.5 hover:shadow-md">
+            <Link key={m.id} href={`/dashboard/patients/${m.id}`} className="flex flex-col gap-3 surface surface-link p-5">
               <div className="flex items-center gap-3">
                 <span className={`flex size-11 items-center justify-center rounded-full font-semibold ${m.sex === "female" ? "bg-terracotta-soft text-terracotta" : "bg-teal-soft text-teal"}`}>
                   {m.full_name.split(" ").slice(0, 2).map((s: string) => s[0]).join("").toUpperCase()}

@@ -71,14 +71,14 @@ export async function requireSignedIn(portal: Portal): Promise<SessionClaims> {
 export const requireStaff = cache(async (): Promise<StaffContext> => {
   const claims = await requireSignedIn("staff");
 
-  if (await isPlatformAdmin(claims.sub)) redirect("/admin");
-
   const supabase = await createClient();
-  const { data: staff } = await supabase
-    .from("staff")
-    .select("id, name, role, clinic_id, clinics(id, name, city, type)")
-    .eq("user_id", claims.sub)
-    .maybeSingle();
+  // Three independent checks, asked together: one wait instead of three.
+  const [platformAdmin, { data: staff }, verified] = await Promise.all([
+    isPlatformAdmin(claims.sub),
+    supabase.from("staff").select("id, name, role, clinic_id, clinics(id, name, city, type)").eq("user_id", claims.sub).maybeSingle(),
+    sessionVerified(),
+  ]);
+  if (platformAdmin) redirect("/admin");
 
   if (!staff) {
     // RLS hides the row when the clinic is not active, the token is stale, or the
@@ -101,7 +101,6 @@ export const requireStaff = cache(async (): Promise<StaffContext> => {
   if (!clinicRel || !isStaffRole(staff.role)) redirect("/auth/signout?reason=no_access");
 
   const role = staff.role;
-  const verified = await sessionVerified();
   if (loginCodeRequired(role) && !verified) redirect("/mfa");
 
   return {
@@ -120,9 +119,10 @@ export const requireStaff = cache(async (): Promise<StaffContext> => {
 
 export const requirePlatformAdmin = cache(async () => {
   const claims = await requireSignedIn("admin");
-  if (!(await isPlatformAdmin(claims.sub))) {
+  const [platformAdmin, verified] = await Promise.all([isPlatformAdmin(claims.sub), sessionVerified()]);
+  if (!platformAdmin) {
     redirect("/auth/signout?reason=not_admin&portal=admin");
   }
-  if (!(await sessionVerified())) redirect("/admin/mfa");
+  if (!verified) redirect("/admin/mfa");
   return { userId: claims.sub, email: claims.email ?? null };
 });

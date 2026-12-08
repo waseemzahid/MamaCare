@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
 import { Syringe } from "lucide-react";
 import { MarkGivenForm } from "@/components/child/child-forms";
@@ -19,7 +20,7 @@ export default function VaccinesPage() {
   return (
     <>
       <PageHeader eyebrow="Child care" title="Vaccines due" description="EPI vaccines are scheduled automatically when a delivery is saved." />
-      <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <Vaccines />
       </Suspense>
     </>

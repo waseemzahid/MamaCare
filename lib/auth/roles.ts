@@ -39,31 +39,33 @@ export function isStaffRole(value: unknown): value is StaffRole {
   return typeof value === "string" && (STAFF_ROLES as readonly string[]).includes(value);
 }
 
-type NavItem = { label: string; href?: string; week: number };
+type NavItem = { label: string; href: string; group?: string };
 
-const TODAY: NavItem = { label: "Today", href: "/dashboard", week: 1 };
-const PATIENTS: NavItem = { label: "Patients", href: "/dashboard/patients", week: 2 };
-const PREGNANCIES: NavItem = { label: "Pregnancies", href: "/dashboard/pregnancies", week: 4 };
-const APPOINTMENTS: NavItem = { label: "Appointments", href: "/dashboard/appointments", week: 6 };
-const VACCINES: NavItem = { label: "Vaccines", href: "/dashboard/vaccines", week: 7 };
-const REMINDERS: NavItem = { label: "Reminders", href: "/dashboard/reminders", week: 8 };
-const BILLING: NavItem = { label: "Billing", href: "/dashboard/billing", week: 9 };
-const DISPENSARY: NavItem = { label: "Dispensary", href: "/dashboard/dispensary", week: 10 };
-const ULTRASOUND: NavItem = { label: "Ultrasound", href: "/dashboard/ultrasound", week: 12 };
-const REPORTS: NavItem = { label: "Reports", href: "/dashboard/reports", week: 11 };
-const WHATSAPP: NavItem = { label: "WhatsApp", href: "/dashboard/messages", week: 13 };
-const ALERTS: NavItem = { label: "Alerts", href: "/dashboard/alerts", week: 14 };
-const KNOWLEDGE: NavItem = { label: "AI assistant", href: "/dashboard/knowledge", week: 15 };
-const STAFF: NavItem = { label: "Staff", href: "/dashboard/staff", week: 2 };
-const SETTINGS: NavItem = { label: "Settings", href: "/dashboard/settings", week: 2 };
+const TODAY: NavItem = { label: "Today", href: "/dashboard" };
+const PATIENTS: NavItem = { label: "Patients", href: "/dashboard/patients", group: "Care" };
+const PREGNANCIES: NavItem = { label: "Pregnancies", href: "/dashboard/pregnancies", group: "Care" };
+const APPOINTMENTS: NavItem = { label: "Appointments", href: "/dashboard/appointments", group: "Care" };
+const VACCINES: NavItem = { label: "Vaccines", href: "/dashboard/vaccines", group: "Care" };
+const REMINDERS: NavItem = { label: "Reminders", href: "/dashboard/reminders", group: "Care" };
+const BILLING: NavItem = { label: "Billing", href: "/dashboard/billing", group: "Money" };
+const DISPENSARY: NavItem = { label: "Dispensary", href: "/dashboard/dispensary", group: "Money" };
+const ULTRASOUND: NavItem = { label: "Ultrasound", href: "/dashboard/ultrasound", group: "Care" };
+const REPORTS: NavItem = { label: "Reports", href: "/dashboard/reports", group: "Insights" };
+const WHATSAPP: NavItem = { label: "WhatsApp", href: "/dashboard/messages" };
+const ALERTS: NavItem = { label: "Alerts", href: "/dashboard/alerts" };
+const KNOWLEDGE: NavItem = { label: "AI assistant", href: "/dashboard/knowledge" };
+const EXPENSES: NavItem = { label: "Expenses", href: "/dashboard/expenses", group: "Money" };
+const ANALYTICS: NavItem = { label: "Analytics", href: "/dashboard/analytics", group: "Insights" };
+const STAFF: NavItem = { label: "Staff", href: "/dashboard/staff", group: "Clinic" };
+const SETTINGS: NavItem = { label: "Settings", href: "/dashboard/settings", group: "Clinic" };
 
 /**
  * Navigation per role (least privilege, e.g. receptionists do not see Reports).
  * Hiding a link is never the access control itself: pages and RLS enforce it.
  */
 export const NAV_BY_ROLE: Record<StaffRole, NavItem[]> = {
-  clinic_admin: [TODAY, ALERTS, WHATSAPP, KNOWLEDGE, PATIENTS, PREGNANCIES, APPOINTMENTS, ULTRASOUND, VACCINES, REMINDERS, BILLING, DISPENSARY, REPORTS, STAFF, SETTINGS],
-  doctor: [TODAY, ALERTS, WHATSAPP, KNOWLEDGE, PATIENTS, PREGNANCIES, APPOINTMENTS, ULTRASOUND, VACCINES, REPORTS],
+  clinic_admin: [TODAY, ALERTS, WHATSAPP, KNOWLEDGE, PATIENTS, PREGNANCIES, APPOINTMENTS, ULTRASOUND, VACCINES, REMINDERS, BILLING, DISPENSARY, EXPENSES, ANALYTICS, REPORTS, STAFF, SETTINGS],
+  doctor: [TODAY, ALERTS, WHATSAPP, KNOWLEDGE, PATIENTS, PREGNANCIES, APPOINTMENTS, ULTRASOUND, VACCINES, ANALYTICS, REPORTS],
   receptionist: [TODAY, ALERTS, WHATSAPP, PATIENTS, APPOINTMENTS, VACCINES, REMINDERS, BILLING],
   nurse: [TODAY, ALERTS, WHATSAPP, PATIENTS, PREGNANCIES, APPOINTMENTS, VACCINES, REMINDERS],
   dispenser: [TODAY, DISPENSARY],

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { PageHeader } from "@/components/app/page-header";
 import { NewPregnancyForm } from "@/components/pregnancy/pregnancy-form";
 import { requireClinicalAccess } from "@/lib/auth/guards";
@@ -13,7 +14,7 @@ export default function NewPregnancyPage({ searchParams }: { searchParams: Searc
   return (
     <>
       <PageHeader eyebrow="Pregnancy" title="Start a pregnancy record" description="Book the pregnancy once. Visits are added to it from week 5." />
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <Form searchParams={searchParams} />
       </Suspense>
     </>

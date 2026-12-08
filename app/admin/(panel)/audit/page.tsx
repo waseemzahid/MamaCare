@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ListSkeleton } from "@/components/app/skeletons";
 import Link from "next/link";
 import { PageHeader } from "@/components/app/page-header";
 import { EmptyState, Panel } from "@/components/app/panel";
@@ -13,7 +14,7 @@ export default function AuditPage() {
   return (
     <>
       <PageHeader eyebrow="Accountability" title="Platform audit log" description="Every change made in the admin panel. Entries cannot be edited or deleted, not even by you." />
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <AuditTable />
       </Suspense>
     </>

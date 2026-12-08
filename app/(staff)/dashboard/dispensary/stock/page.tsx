@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
+import Form from "next/form";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "cn";
 import { ProductForm, ReceiveStockForm } from "@/components/dispensary/dispensary-forms";
@@ -20,7 +22,7 @@ type Search = Promise<{ q?: string }>;
 
 export default function StockPage({ searchParams }: { searchParams: Search }) {
   return (
-    <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-blush" />}>
+    <Suspense fallback={<ListSkeleton />}>
       <Stock searchParams={searchParams} />
     </Suspense>
   );
@@ -51,9 +53,9 @@ async function Stock({ searchParams }: { searchParams: Search }) {
         <Panel
           title={`Medicines (${rows.length})`}
           actions={
-            <form className="flex">
+            <Form action="/dashboard/dispensary/stock" key={q} data-nav="" className="flex">
               <input name="q" defaultValue={q} placeholder="Search" aria-label="Search medicines" className="h-9 w-40 rounded-full border border-input bg-white px-3 text-sm" />
-            </form>
+            </Form>
           }
           bodyClassName="p-0"
         >

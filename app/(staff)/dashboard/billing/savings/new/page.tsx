@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { SavingsPlanForm } from "@/components/billing/billing-forms";
@@ -15,7 +16,7 @@ type Search = Promise<{ person?: string }>;
 
 export default function NewSavingsPage({ searchParams }: { searchParams: Search }) {
   return (
-    <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-blush" />}>
+    <Suspense fallback={<ListSkeleton />}>
       <NewSavings searchParams={searchParams} />
     </Suspense>
   );

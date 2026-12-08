@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -16,7 +17,7 @@ type Search = Promise<{ person?: string; appointment?: string }>;
 
 export default function NewVisitPage({ searchParams }: { searchParams: Search }) {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-blush" />}>
+    <Suspense fallback={<ListSkeleton />}>
       <NewVisit searchParams={searchParams} />
     </Suspense>
   );

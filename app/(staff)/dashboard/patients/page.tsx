@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
+import Form from "next/form";
 import { Search, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { EmptyState, Panel } from "@/components/app/panel";
@@ -27,7 +29,7 @@ export default function PatientsPage({ searchParams }: { searchParams: Search })
           </Link>
         }
       />
-      <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <PatientList searchParams={searchParams} />
       </Suspense>
     </>
@@ -61,7 +63,7 @@ async function PatientList({ searchParams }: { searchParams: Search }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <form className="relative" role="search">
+      <Form action="/dashboard/patients" key={q} data-nav="" className="relative" role="search">
         <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-soft" />
         <input
           name="q"
@@ -70,7 +72,7 @@ async function PatientList({ searchParams }: { searchParams: Search }) {
           className="h-12 w-full rounded-full border border-input bg-white pr-28 pl-12 text-base text-plum outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
         />
         <button className={buttonVariants({ className: "absolute top-1/2 right-1.5 h-9 -translate-y-1/2 rounded-full px-4" })}>Search</button>
-      </form>
+      </Form>
 
       <Panel
         title={q ? `Results for “${q}”` : "Recently registered"}

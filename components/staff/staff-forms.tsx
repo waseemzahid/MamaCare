@@ -18,7 +18,7 @@ export function InviteStaffForm({ clinicName }: { clinicName: string }) {
   if (state?.ok && state.inviteLink) {
     return (
       <div className="flex flex-col gap-3">
-        <InviteLinkCard link={state.inviteLink} name={state.inviteName ?? "them"} clinic={clinicName} />
+        <InviteLinkCard link={state.inviteLink} name={state.inviteName ?? "them"} clinic={clinicName} email={state.inviteEmail} emailed={state.inviteEmailed} />
         <Button variant="outline" className="h-10 w-fit rounded-full px-4" onClick={() => { setKey(key + 1); window.location.reload(); }}>
           Invite someone else
         </Button>
@@ -75,7 +75,7 @@ export function RowActions({ staffId, name, pending, clinicName }: { staffId: st
       </div>
       {(inviteState?.error || removeState?.error) && <p className="text-xs text-destructive">{inviteState?.error ?? removeState?.error}</p>}
       {inviteState?.ok && inviteState.inviteLink && (
-        <div className="w-full min-w-72 text-left"><InviteLinkCard link={inviteState.inviteLink} name={name} clinic={clinicName} /></div>
+        <div className="w-full min-w-72 text-left"><InviteLinkCard link={inviteState.inviteLink} name={name} clinic={clinicName} email={inviteState.inviteEmail} emailed={inviteState.inviteEmailed} /></div>
       )}
     </div>
   );

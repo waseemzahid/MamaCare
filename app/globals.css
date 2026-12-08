@@ -188,6 +188,15 @@
   font-family: var(--font-urdu), var(--font-nunito), sans-serif;
   line-height: 1.9;
 }
+/* Text-size classes bring short line heights that cut off Nastaliq letters. */
+[lang="ur"] :is(.text-xs, .text-sm, .text-base):not([lang="en"] *) {
+  line-height: 1.9;
+}
+/* Room for letters that reach above and below the line where text is cut with "…". */
+[lang="ur"] .truncate {
+  padding-block: 0.45em;
+  margin-block: -0.45em;
+}
 [lang="ur"] .uppercase {
   text-transform: none;
   letter-spacing: 0;
@@ -224,3 +233,74 @@
     direction: ltr;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Shared surfaces and motion
+   --------------------------------------------------------------------------- */
+@utility surface {
+  background: var(--color-paper);
+  border-radius: 1.25rem;
+  box-shadow: 0 0 0 1px rgba(11, 42, 111, 0.07), 0 1px 2px rgba(11, 42, 111, 0.04), 0 12px 32px -20px rgba(11, 42, 111, 0.2);
+}
+/* Clickable cards lift with light, not by moving: the target never slides away from the pointer. */
+@utility surface-link {
+  transition: box-shadow 160ms ease;
+  &:hover {
+    box-shadow: 0 0 0 1px rgba(31, 95, 214, 0.35), 0 2px 4px rgba(11, 42, 111, 0.05), 0 18px 36px -18px rgba(11, 42, 111, 0.35);
+  }
+}
+.sidebar-surface {
+  background:
+    radial-gradient(120% 45% at 0% 100%, rgba(11, 150, 150, 0.35), transparent 70%),
+    linear-gradient(180deg, #0b2a6f 0%, #0a2560 60%, #082052 100%);
+}
+.scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+.skeleton {
+  background: linear-gradient(90deg, #e8eff8 25%, #f4f7fb 45%, #e8eff8 65%);
+  background-size: 300% 100%;
+  animation: skeleton-sweep 1.6s ease-in-out infinite;
+}
+@keyframes skeleton-sweep {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+/* Navigation feedback (components/app/nav-progress.tsx). */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 60;
+  height: 3px;
+  pointer-events: none;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: linear-gradient(90deg, #1f5fd6, #1ae0d4);
+}
+[data-navigating] .nav-progress {
+  opacity: 1;
+  animation: nav-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+@keyframes nav-progress {
+  from { transform: scaleX(0.08); }
+  to { transform: scaleX(0.94); }
+}
+#content > div { transition: opacity 150ms ease; }
+[data-navigating] #content > div { opacity: 0.6; }
+[data-nav-pending] { opacity: 0.65; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .skeleton { animation: none; }
+}
+
+/* Arrow for NativeSelect (kept here: a data URL with spaces cannot be a Tailwind class). */
+.select-chevron {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2355647e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+}
+[dir="rtl"] .select-chevron { background-position: left 0.75rem center; }

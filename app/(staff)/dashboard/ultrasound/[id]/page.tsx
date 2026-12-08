@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft, CheckCircle2, Lock, Printer } from "lucide-react";
@@ -19,7 +20,7 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: 
 
 export default function UltrasoundReportPage(props: Props) {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-blush" />}>
+    <Suspense fallback={<ListSkeleton />}>
       <Report {...props} />
     </Suspense>
   );

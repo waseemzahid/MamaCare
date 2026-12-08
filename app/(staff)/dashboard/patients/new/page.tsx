@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { PageHeader } from "@/components/app/page-header";
 import { RegisterPatientForm } from "@/components/patients/patient-form";
 import { requirePatientAccess } from "@/lib/auth/guards";
@@ -10,7 +11,7 @@ export default function NewPatientPage() {
   return (
     <>
       <PageHeader eyebrow="Patients" title="Register a patient" description="Takes under a minute. The patient number is assigned automatically." />
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <Form />
       </Suspense>
     </>

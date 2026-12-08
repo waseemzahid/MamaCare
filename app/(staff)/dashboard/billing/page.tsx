@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
 import { cn } from "cn";
 import { CommissionForm, CommissionReceivedButton, PackageForm } from "@/components/billing/billing-forms";
@@ -39,7 +40,7 @@ export default function BillingPage({ searchParams }: { searchParams: Search }) 
           </>
         }
       />
-      <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <Billing searchParams={searchParams} />
       </Suspense>
     </>

@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import Form from "next/form";
+import { ListSkeleton } from "@/components/app/skeletons";
 import Link from "next/link";
 import { Building2, ChevronRight, Plus, Search } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
@@ -28,7 +30,7 @@ export default function AdminHomePage({ searchParams }: { searchParams: Search }
           </Link>
         }
       />
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <ClinicList searchParams={searchParams} />
       </Suspense>
     </>
@@ -72,7 +74,7 @@ async function ClinicList({ searchParams }: { searchParams: Search }) {
         bodyClassName="p-0"
         title="All clinics"
         actions={
-          <form className="flex flex-wrap gap-2" action="/admin">
+          <Form className="flex flex-wrap gap-2" action="/admin" key={`${q}|${status}`} data-nav="">
             <label className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <input name="q" defaultValue={q} placeholder="Search name or city" className="h-9 w-48 rounded-full border border-input bg-white pr-3 pl-9 text-sm outline-none focus:border-ring sm:w-60" />
@@ -83,8 +85,8 @@ async function ClinicList({ searchParams }: { searchParams: Search }) {
               <option value="suspended">Suspended</option>
               <option value="offboarded">Offboarded</option>
             </select>
-            <button className="h-9 rounded-full bg-plum px-4 text-sm font-medium text-white">Filter</button>
-          </form>
+            <button type="submit" className="h-9 rounded-full bg-plum px-4 text-sm font-medium text-white">Filter</button>
+          </Form>
         }
       >
         {rows.length === 0 ? (

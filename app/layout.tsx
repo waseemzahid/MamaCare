@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Noto_Nastaliq_Urdu, Nunito } from "next/font/google";
 import "./globals.css";
+import { NavProgress } from "@/components/app/nav-progress";
 import { ServiceWorker } from "@/components/app/pwa";
 
 const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"] });
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${dmSans.variable} ${nunito.variable} ${urdu.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
+        <NavProgress />
         {children}
         <ServiceWorker />
       </body>

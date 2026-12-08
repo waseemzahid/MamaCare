@@ -18,9 +18,9 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("overflow-hidden rounded-2xl bg-paper shadow-[0_1px_3px_rgba(11,42,111,0.05)] ring-1 ring-border", className)}>
+    <section className={cn("surface min-w-0 overflow-hidden", className)}>
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 border-b border-border px-5 py-4">
           <div>
             {title && <h2 className="text-lg font-semibold text-plum"><Tx>{title}</Tx></h2>}
             {description && <p className="text-sm text-muted-foreground"><Tx>{description}</Tx></p>}

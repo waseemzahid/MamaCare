@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
 import { Bot, CircleCheck, TriangleAlert } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
@@ -30,7 +31,7 @@ export default function KnowledgePage({ searchParams }: { searchParams: Search }
     <>
       <PageHeader eyebrow="AI assistant" title="Knowledge base"
         description="The WhatsApp assistant answers patients ONLY from answers a doctor of this clinic has approved. Danger signs are always checked first. When the answer is not here, the patient is told the doctor is being informed." />
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <Knowledge searchParams={searchParams} />
       </Suspense>
     </>
@@ -128,7 +129,7 @@ async function Knowledge({ searchParams }: { searchParams: Search }) {
       ) : (
         <div className="flex flex-col gap-3">
           {shown.map((e) => (
-            <section key={e.id} className="rounded-2xl bg-paper p-5 ring-1 ring-border">
+            <section key={e.id} className="surface p-5 ">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="flex flex-wrap items-center gap-2">

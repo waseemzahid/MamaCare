@@ -16,7 +16,7 @@ export function PageHeader({
         {eyebrow && (
           <p className="text-xs font-semibold tracking-[0.14em] text-terracotta uppercase"><Tx>{eyebrow}</Tx></p>
         )}
-        <h1 className="text-3xl font-semibold text-plum sm:text-[2.1rem]"><Tx>{title}</Tx></h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold text-plum sm:text-[2.1rem]"><Tx>{title}</Tx></h1>
         {description && <p className="max-w-2xl text-muted-foreground"><Tx>{description}</Tx></p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}

@@ -16,7 +16,7 @@ export function ServiceWorker() {
 }
 
 /** "Install app" button, shown only when the browser offers installation (Android/Chrome/Edge). */
-export function InstallAppButton({ compact = false }: { compact?: boolean }) {
+export function InstallAppButton() {
   const t = useT();
   const [event, setEvent] = useState<InstallEvent | null>(null);
   useEffect(() => {
@@ -32,9 +32,9 @@ export function InstallAppButton({ compact = false }: { compact?: boolean }) {
       type="button"
       onClick={async () => { await event.prompt(); await event.userChoice; setEvent(null); }}
       aria-label={t("Install app")}
-      className="flex items-center gap-2 rounded-xl bg-sidebar-accent px-3 py-2 text-sm font-medium text-white hover:bg-sidebar-primary hover:text-sidebar-primary-foreground"
+      className="flex items-center gap-2 rounded-xl bg-blush px-3 py-2 text-sm font-medium text-plum transition-colors hover:bg-terracotta-soft"
     >
-      <Download className="size-4" />{compact ? null : <> {t("Install app")}</>}
+      <Download className="size-4" /><span className="hidden sm:inline">{t("Install app")}</span>
     </button>
   );
 }

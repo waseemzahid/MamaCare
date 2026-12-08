@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { PageHeader } from "@/components/app/page-header";
 import { Panel } from "@/components/app/panel";
 import { StatusChip, SUBSCRIPTION_STATUS_TONE } from "@/components/app/status-chip";
@@ -22,7 +23,7 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader eyebrow="Clinic" title="Settings" description="Your clinic's contact details and plan." />
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <Settings />
       </Suspense>
     </>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft, CheckCircle2, MessageCircle, Printer } from "lucide-react";
@@ -22,7 +23,7 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: 
 
 export default function VisitPage(props: Props) {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-blush" />}>
+    <Suspense fallback={<ListSkeleton />}>
       <Visit {...props} />
     </Suspense>
   );
@@ -152,7 +153,7 @@ async function Visit({ params, searchParams }: Props) {
             </Panel>
           )}
 
-          <details className="group rounded-2xl bg-paper ring-1 ring-border">
+          <details className="group surface ">
             <summary className="cursor-pointer px-5 py-4 font-semibold text-plum">Edit this visit</summary>
             <div className="px-5 pb-5">
               <VisitForm personId={person!.id} pregnant={Boolean(preg)} canPrescribe={canPrescribe} voiceDraft={await doctorToolsOn()}

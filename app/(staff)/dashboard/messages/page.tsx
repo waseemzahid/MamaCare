@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
 import { BookOpenCheck, Bot, Check, CheckCheck, Clock, FileText, Mic, Stethoscope, TriangleAlert } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
@@ -29,7 +30,7 @@ export default function MessagesPage({ searchParams }: { searchParams: Search })
     <>
       <PageHeader eyebrow="WhatsApp" title="Patient messages"
         description="Messages patients send to the clinic's WhatsApp number. Danger signs are checked first and raise an alert. Questions the AI could not answer are marked Needs doctor." />
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <Inbox searchParams={searchParams} />
       </Suspense>
     </>

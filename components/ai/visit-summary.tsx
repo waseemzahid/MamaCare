@@ -18,7 +18,7 @@ export function VisitSummary({ personId }: { personId: string }) {
     setData(r.data ?? null);
   });
   return (
-    <section className="flex flex-col gap-3 rounded-2xl bg-paper p-4 ring-1 ring-border">
+    <section className="flex flex-col gap-3 surface p-4 ">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-semibold text-plum"><Sparkles className="size-4 text-terracotta" /> {t("Visit summary (AI)")}</h2>
         <Button type="button" size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={load}>

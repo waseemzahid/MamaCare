@@ -18,12 +18,12 @@ export function OnboardForm({ defaultPilotEnd }: { defaultPilotEnd: string }) {
   if (state?.ok && state.inviteLink) {
     return (
       <div className="flex flex-col gap-5">
-        <div className="rounded-2xl bg-paper p-6 ring-1 ring-border">
+        <div className="surface p-6 ">
           <p className="text-xs font-semibold tracking-[0.14em] text-teal uppercase">Clinic onboarded</p>
           <p className="font-display text-2xl font-semibold text-plum">{state.message}</p>
           <p className="text-sm text-muted-foreground">Now send the owner their invite. They set their own password; every sign-in is confirmed with a code from an authenticator app.</p>
         </div>
-        <InviteLinkCard link={state.inviteLink} name={state.inviteName ?? "the owner"} clinic={state.message?.replace(/ is ready\.$/, "") ?? "your clinic"} phone={state.invitePhone} />
+        <InviteLinkCard link={state.inviteLink} name={state.inviteName ?? "the owner"} clinic={state.message?.replace(/ is ready\.$/, "") ?? "your clinic"} phone={state.invitePhone} email={state.inviteEmail} emailed={state.inviteEmailed} />
         <div className="flex gap-3">
           <Link href={`/admin/clinics/${state.id}`} className={buttonVariants({ variant: "outline", className: "h-10 rounded-full px-4" })}>
             Open clinic <ArrowRight className="size-4" />

@@ -34,6 +34,7 @@ Multi-tenant clinic platform for maternity and child care in Pakistan: one recor
 
 - **Never use the service/secret key in client code.** It is only available via `lib/supabase/admin.ts`, which imports `server-only`.
 - Every server query that uses the admin client must filter by `clinic_id` explicitly (it bypasses RLS).
+- Email goes through `lib/email.ts` only (Brevo, then Resend; `docs/operations/email.md`). Every attempt is in `email_log`: masked address, never content.
 - Never commit `.env*` files except `.env.example`. Never paste keys into chat, issues or logs.
 - Testing uses free tiers and **fake data only**. Never put real patient data anywhere outside the paid production setup.
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
 import { MessageCircle, Phone } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
@@ -25,7 +26,7 @@ export default function AlertsPage({ searchParams }: { searchParams: Search }) {
         title="Alerts"
         description="Raised automatically when a patient's WhatsApp message mentions a danger sign. The patient was already told to go to hospital or call the clinic. Call her, then mark the alert handled."
       />
-      <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <Alerts searchParams={searchParams} />
       </Suspense>
     </>

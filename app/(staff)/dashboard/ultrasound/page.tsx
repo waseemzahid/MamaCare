@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
@@ -32,7 +33,7 @@ export default function UltrasoundPage({ searchParams }: { searchParams: Search 
         description="Enter the scan details, finalize, then share the report with the patient on WhatsApp."
         actions={<Suspense fallback={null}><NewButton /></Suspense>}
       />
-      <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <List searchParams={searchParams} />
       </Suspense>
     </>

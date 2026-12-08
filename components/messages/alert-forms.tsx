@@ -45,9 +45,9 @@ export function AlertBanner({ initialRed, initialOrange }: { initialRed: number;
   return (
     <Link href="/dashboard/alerts" role="alert"
       className={red
-        ? "flex items-center gap-3 rounded-2xl bg-danger px-5 py-3 font-semibold text-white shadow-sm hover:bg-danger/90 motion-safe:animate-pulse"
+        ? "flex items-center gap-3 rounded-2xl bg-danger px-5 py-3 font-semibold text-white shadow-sm hover:bg-danger/90"
         : "flex items-center gap-3 rounded-2xl bg-amber-soft px-5 py-3 font-semibold text-amber-ink ring-1 ring-amber-ink/20 hover:brightness-95"}>
-      <Siren className="size-5 shrink-0" />
+      <Siren className={red ? "size-5 shrink-0 motion-safe:animate-pulse" : "size-5 shrink-0"} />
       <span className="flex-1">
         {red
           ? t("{n} danger alert(s) open: a patient may need urgent care.", { n: counts.red })

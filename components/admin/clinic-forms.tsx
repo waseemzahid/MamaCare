@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { MailPlus, Pause, Play, Archive, TriangleAlert } from "lucide-react";
 import { Field, SelectField } from "@/components/app/field";
+import { PendingButton } from "@/components/app/pending-button";
 import { InviteLinkCard } from "@/components/app/invite-link-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -73,7 +74,7 @@ export function SubscriptionForm({
 export function OwnerInvite({ clinicId, clinicName }: { clinicId: string; clinicName: string }) {
   const [state, action, pending] = useActionState(resendOwnerInvite, undefined);
   if (state?.ok && state.inviteLink) {
-    return <InviteLinkCard link={state.inviteLink} name={state.inviteName ?? "the owner"} clinic={clinicName} phone={state.invitePhone} />;
+    return <InviteLinkCard link={state.inviteLink} name={state.inviteName ?? "the owner"} clinic={clinicName} phone={state.invitePhone} email={state.inviteEmail} emailed={state.inviteEmailed} />;
   }
   return (
     <form action={action} className="flex flex-col gap-3">
@@ -103,9 +104,9 @@ export function StatusActions({ clinicId, current }: { clinicId: string; current
           <form key={s} action={setClinicStatus} onSubmit={(ev) => { if (!window.confirm(a.confirm)) ev.preventDefault(); }}>
             <input type="hidden" name="clinic_id" value={clinicId} />
             <input type="hidden" name="status" value={s} />
-            <button type="submit" className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold ${a.className}`}>
-              <Icon className="size-4" /> {a.label}
-            </button>
+            <PendingButton icon={<Icon className="size-4" />} className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold ${a.className}`}>
+              {a.label}
+            </PendingButton>
           </form>
         );
       })}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
 import { Baby, CalendarCheck, Syringe } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
@@ -34,7 +35,7 @@ export default function RemindersPage({ searchParams }: { searchParams: Search }
         description="Made every morning at 8:00 AM: 1 day before a check-up, 2 days before a vaccine, 14 days before the due date. Send them free from the clinic's WhatsApp."
         actions={<GenerateButton />}
       />
-      <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <Reminders searchParams={searchParams} />
       </Suspense>
     </>

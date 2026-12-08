@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { PageHeader } from "@/components/app/page-header";
 import { OnboardForm } from "@/components/admin/onboard-form";
 import { requirePlatformAdmin } from "@/lib/auth/dal";
@@ -10,7 +11,7 @@ export default function NewClinicPage() {
   return (
     <>
       <PageHeader eyebrow="Onboarding" title="Onboard a clinic" description="Creates the clinic, its plan and the owner's invite in one step." />
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <Gate />
       </Suspense>
     </>

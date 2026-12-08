@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { PageHeader } from "@/components/app/page-header";
 import { Panel } from "@/components/app/panel";
 import { StatusChip } from "@/components/app/status-chip";
@@ -15,7 +16,7 @@ export default function StaffPage() {
   return (
     <>
       <PageHeader eyebrow="Team" title="Staff and permissions" description="Invite your team. Each person sets their own password; you never see it." />
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <StaffManager />
       </Suspense>
     </>

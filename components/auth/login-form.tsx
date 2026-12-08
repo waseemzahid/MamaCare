@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import type { LoginState } from "@/lib/auth/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/app/password-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -41,7 +42,7 @@ export function LoginForm({
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="password">Password</Label>
-        <Input className="h-11 bg-white text-base" id="password" name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput id="password" name="password" autoComplete="current-password" required />
       </div>
       <Button type="submit" size="lg" className="h-11 text-base" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}

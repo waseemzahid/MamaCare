@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -21,7 +22,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export default function ProductPage(props: Props) {
   return (
-    <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-blush" />}>
+    <Suspense fallback={<ListSkeleton />}>
       <Product {...props} />
     </Suspense>
   );

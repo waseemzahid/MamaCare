@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ListSkeleton } from "@/components/app/skeletons";
 import { PageHeader } from "@/components/app/page-header";
 import { NewUltrasoundForm } from "@/components/ultrasound/ultrasound-forms";
 import { requireUltrasoundWrite } from "@/lib/auth/guards";
@@ -13,7 +14,7 @@ export default function NewUltrasoundPage({ searchParams }: { searchParams: Sear
   return (
     <>
       <PageHeader eyebrow="Ultrasound" title="New ultrasound report" description="Saved as a draft. A doctor or sonographer finalizes it before it is shared." />
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-blush" />}>
+      <Suspense fallback={<ListSkeleton />}>
         <Form searchParams={searchParams} />
       </Suspense>
     </>
