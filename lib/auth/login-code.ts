@@ -4,6 +4,8 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loginCodeEmail, passwordResetEmail, sendEmail } from "@/lib/email";
 
+export { maskEmail } from "@/lib/mask";
+
 /**
  * Email one-time codes for sign-in and password reset.
  *
@@ -55,14 +57,6 @@ export function sameHash(a: string, b: string): boolean {
 
 export function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
-}
-
-/** "w*****4@gmail.com" */
-export function maskEmail(email: string): string {
-  const [name, domain] = email.split("@");
-  if (!domain) return "your email";
-  if (name.length <= 2) return `${name[0] ?? ""}*@${domain}`;
-  return `${name[0]}${"*".repeat(Math.min(5, name.length - 2))}${name[name.length - 1]}@${domain}`;
 }
 
 const trim = (s: string | null, n: number) => (s ? s.slice(0, n) : null);

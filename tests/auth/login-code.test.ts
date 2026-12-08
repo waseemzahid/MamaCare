@@ -111,7 +111,7 @@ describe("verified sessions and table lock-down", () => {
   });
 
   it("no signed-in or anonymous user can read or write the auth tables", async () => {
-    const tables = ["login_codes", "verified_sessions", "trusted_devices", "auth_events", "dev_mail_outbox"];
+    const tables = ["login_codes", "verified_sessions", "trusted_devices", "auth_events", "dev_mail_outbox", "email_log"];
     const admin = await signIn("admin.a@mamacare.test", { mfa: true });
     for (const client of [anonClient(), u.client, admin.client]) {
       for (const t of tables) {

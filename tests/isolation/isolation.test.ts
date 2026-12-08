@@ -21,7 +21,7 @@ const CLINIC_TABLES = [
   "visits", "reports", "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders",
   "packages", "invoices", "savings_plans", "payments", "referral_commissions", "products", "stock_batches", "sales", "sale_items",
   "ultrasound_reports", "ultrasound_addenda", "messages", "ai_alerts", "kb_entries", "clinic_ai_settings", "conversation_controls",
-    "message_media", "voice_clips", "report_extractions",
+    "message_media", "voice_clips", "report_extractions", "expenses",
 ] as const; // carry clinic_id; no platform-admin policy
 const PLATFORM_TABLES = ["clinics", "subscriptions", "platform_admins", "platform_audit_log"] as const;
 const ALL_TABLES = [...CLINIC_TABLES, ...PLATFORM_TABLES];
@@ -64,7 +64,7 @@ async function snapshot(clinicId: string) {
     "visits", "reports", "appointments", "vaccine_schedule_templates", "deliveries", "vaccinations", "growth_records", "reminders",
     "packages", "invoices", "savings_plans", "payments", "referral_commissions", "products", "stock_batches", "sales", "sale_items",
     "ultrasound_reports", "ultrasound_addenda", "messages", "ai_alerts", "kb_entries", "clinic_ai_settings", "conversation_controls",
-    "message_media", "voice_clips", "report_extractions",
+    "message_media", "voice_clips", "report_extractions", "expenses",
   ];
   const key: Record<string, string> = { clinic_ai_settings: "clinic_id", conversation_controls: "phone" }; // no id column
   const extra = await Promise.all(more.map((t) => service.from(t).select("*").eq("clinic_id", clinicId).order(key[t] ?? "id")));
@@ -184,6 +184,8 @@ function insertInto(client: SupabaseClient, table: string, clinicId: string, act
       return client.from("payments").insert({
         clinic_id: clinicId, person_id: personOf(clinicId), invoice_id: clinicId === CLINIC_A_ID ? INVOICE_A_ID : INVOICE_B_ID, amount: 1,
       });
+    case "expenses":
+      return client.from("expenses").insert({ clinic_id: clinicId, category: "other", amount: 1, note: "forged" });
     case "referral_commissions":
       return client.from("referral_commissions").insert({ clinic_id: clinicId, partner_name: "Forged lab", amount: 1 });
     case "products":
@@ -237,6 +239,7 @@ function insertInto(client: SupabaseClient, table: string, clinicId: string, act
 
 const UPDATE_VALUES: Record<string, Record<string, unknown>> = {
   clinics: { name: "Hacked" },
+  expenses: { voided: true, voided_reason: "Hacked" },
   subscriptions: { plan: "premium" },
   staff: { name: "Hacked" },
   audit_log: { action: "tampered" },

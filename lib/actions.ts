@@ -6,6 +6,9 @@ export type ActionState = {
   /** One-time invite link to hand over (never logged or put in a URL). */
   inviteLink?: string;
   inviteName?: string;
+  /** The invitee's address, and whether the invite email went out. */
+  inviteEmail?: string;
+  inviteEmailed?: boolean;
   invitePhone?: string | null;
   id?: string;
 } | undefined;

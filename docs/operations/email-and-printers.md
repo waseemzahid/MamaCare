@@ -1,6 +1,8 @@
 # Email login codes and receipt printers
 
-## Email (Resend)
+## Email (Resend, the backup provider)
+
+The first-choice provider is Brevo, which needs no domain: see [email.md](email.md).
 
 Login codes and password-reset codes are sent with [Resend](https://resend.com) (free tier: 3,000 emails a month, 100 a day).
 

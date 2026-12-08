@@ -10,6 +10,7 @@ import {
   checkCode, deviceCookieName, sessionIdOf, deviceIsTrusted, issueCode, logAuthEvent, rememberDevice, trustedDevicesAllowed, verifySession,
   type Meta,
 } from "@/lib/auth/login-code";
+import { passwordChangedEmail, trySendEmail } from "@/lib/email";
 
 export type LoginState = { error?: string } | undefined;
 export type CodeState = { error?: string; sent?: boolean; retryAfter?: number } | undefined;
@@ -177,6 +178,7 @@ export async function resetPassword(_prev: ResetState, formData: FormData): Prom
   await db.from("verified_sessions").delete().eq("user_id", userId);
   await db.from("trusted_devices").delete().eq("user_id", userId);
   await logAuthEvent("reset_done", { userId, email }, m);
+  await trySendEmail(passwordChangedEmail(email));
   redirect("/login?reset=1");
 }
 

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePlatformAdmin } from "@/lib/auth/dal";
 import { dbErrorMessage, type ActionState } from "@/lib/actions";
+import { inviteEmail, trySendEmail } from "@/lib/email";
 import { discardInvitedUser, issueInvite, reissueInvite } from "@/lib/invites";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -74,9 +75,12 @@ export async function onboardClinic(_prev: ActionState, fd: FormData): Promise<A
   const invite = await createOwnerInvite(clinic.id, adminName, adminEmail, me.userId);
   revalidatePath("/admin");
   if (!invite.ok) return { error: `Clinic created, but the invite failed: ${invite.error} Open the clinic to try again.`, id: clinic.id };
+  const inviteEmailed = await trySendEmail(inviteEmail(adminEmail, adminName, clinic.name, invite.link));
   return {
     ok: true,
     id: clinic.id,
+    inviteEmail: adminEmail,
+    inviteEmailed,
     inviteLink: invite.link,
     inviteName: adminName,
     invitePhone: values.whatsapp_number,
@@ -120,7 +124,8 @@ export async function resendOwnerInvite(_prev: ActionState, fd: FormData): Promi
     });
   }
   if (!result.ok) return { error: result.error };
-  return { ok: true, inviteLink: result.link, inviteName: clinic.admin_name, invitePhone: clinic.whatsapp_number };
+  const inviteEmailed = await trySendEmail(inviteEmail(clinic.admin_email, clinic.admin_name, clinic.name, result.link));
+  return { ok: true, inviteLink: result.link, inviteName: clinic.admin_name, invitePhone: clinic.whatsapp_number, inviteEmail: clinic.admin_email, inviteEmailed };
 }
 
 export async function updateClinic(_prev: ActionState, fd: FormData): Promise<ActionState> {

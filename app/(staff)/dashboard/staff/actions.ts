@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireClinicAdmin } from "@/lib/auth/guards";
 import { isStaffRole } from "@/lib/auth/roles";
 import { dbErrorMessage, type ActionState } from "@/lib/actions";
+import { inviteEmail, trySendEmail } from "@/lib/email";
 import { blockLogin, discardInvitedUser, issueInvite, reissueInvite } from "@/lib/invites";
 import { createClient } from "@/lib/supabase/server";
 import { isEmail, normalizePkMobile, normalizePkPhone, text } from "@/lib/validation/pk";
@@ -32,7 +33,8 @@ export async function inviteStaff(_prev: ActionState, fd: FormData): Promise<Act
     return { error: dbErrorMessage(error) };
   }
   revalidatePath("/dashboard/staff");
-  return { ok: true, inviteLink: invite.link, inviteName: name };
+  const inviteEmailed = await trySendEmail(inviteEmail(email, name, ctx.clinic.name, invite.link));
+  return { ok: true, inviteLink: invite.link, inviteName: name, inviteEmail: email, inviteEmailed };
 }
 
 export async function resendStaffInvite(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -43,7 +45,8 @@ export async function resendStaffInvite(_prev: ActionState, fd: FormData): Promi
   if (!member?.email) return { error: "Staff member not found." };
   const result = await reissueInvite(member.email, ctx.clinic.id);
   if (!result.ok) return { error: result.error };
-  return { ok: true, inviteLink: result.link, inviteName: member.name };
+  const inviteEmailed = await trySendEmail(inviteEmail(member.email, member.name, ctx.clinic.name, result.link));
+  return { ok: true, inviteLink: result.link, inviteName: member.name, inviteEmail: member.email, inviteEmailed };
 }
 
 export async function changeRole(_prev: ActionState, fd: FormData): Promise<ActionState> {

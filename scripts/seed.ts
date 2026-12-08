@@ -182,7 +182,7 @@ async function main() {
 
   // Weeks 9-10 (all FAKE). Test clinics only, explicit clinic_id filter: start clean each seed.
   const testClinics = [CLINIC_A_ID, CLINIC_B_ID];
-  for (const t of ["sale_items", "sales", "stock_batches", "products", "payments", "invoices", "savings_plans", "referral_commissions", "packages"]) {
+  for (const t of ["sale_items", "sales", "stock_batches", "products", "payments", "invoices", "savings_plans", "referral_commissions", "packages", "expenses"]) {
     check(await admin.from(t).delete().in("clinic_id", testClinics), `clear test ${t}`);
   }
   check(await admin.from("packages").insert([
@@ -214,6 +214,13 @@ async function main() {
   check(await admin.from("referral_commissions").insert({
     id: COMMISSION_A_ID, clinic_id: CLINIC_A_ID, partner_name: "Fake City Lab", kind: "lab", test_name: "CBC", amount: 300, referred_on: day(-3),
   }), "commission");
+  check(await admin.from("expenses").insert([
+    ...[0, 30, 61, 91].flatMap((d, i) => [
+      { clinic_id: CLINIC_A_ID, spent_on: day(-d), category: "salaries", amount: 8000 + i * 500, note: "Fake salaries" },
+      { clinic_id: CLINIC_A_ID, spent_on: day(-d), category: "utilities", amount: 1400 - i * 100, note: "Fake electricity" },
+    ]),
+    { clinic_id: CLINIC_B_ID, spent_on: day(0), category: "rent", amount: 777, note: "Fake rent B" },
+  ]), "expenses");
 
   check(await admin.from("products").insert([
     { id: PRODUCT_A_IDS[0], clinic_id: CLINIC_A_ID, name: "Folic Acid", strength: "5 mg", form: "tablet", unit: "tablet", sale_price: 2.5, reorder_level: 50 },
