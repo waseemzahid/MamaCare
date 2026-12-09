@@ -18,6 +18,9 @@ import { formatDate } from "@/lib/labels";
 import { ageFrom, patientNo } from "@/lib/patients";
 import { RISK_TONE, STATUS_LABEL, addDays, formatGa, gestationalAge, pkToday, workingEdd } from "@/lib/pregnancy";
 import { createClient } from "@/lib/supabase/server";
+import { DonorPanel } from "@/components/risk/donor-panel";
+import { FlagList, ThalassemiaBanner } from "@/components/risk/risk-flags";
+import { flagsAboveLevel, riskFlags, suggestedLevel, thalassemiaCheck, type RiskRow } from "@/lib/risk";
 
 export const metadata = { title: "Pregnancy" };
 
@@ -39,17 +42,22 @@ async function Record({ params, searchParams }: Props) {
   const supabase = await createClient();
   const { data: p } = await supabase
     .from("pregnancies")
-    .select("*, persons(id, full_name, patient_no, date_of_birth, blood_group)")
+    .select("*, persons(id, full_name, patient_no, date_of_birth, blood_group, family_id)")
     .eq("id", id)
     .maybeSingle();
   if (!p) notFound();
   const mother = Array.isArray(p.persons) ? p.persons[0] : p.persons;
-  const [{ data: visits }, { data: reports }, { data: deliveries }] = await Promise.all([
+  const [{ data: visits }, { data: reports }, { data: deliveries }, { data: riskData }] = await Promise.all([
     supabase.from("visits").select("id, visit_date, bp_systolic, bp_diastolic, weight_kg, hb, fetal_heart_rate, prescription")
       .eq("pregnancy_id", id).order("visit_date").order("created_at"),
     supabase.from("reports").select("id, title, kind, report_date, created_at").eq("pregnancy_id", id).order("created_at", { ascending: false }),
     supabase.from("deliveries").select("id, delivered_on, delivered_at_time, mode, birth_weight_g, notes, baby_id, persons(full_name, sex)").eq("pregnancy_id", id),
+    p.status === "active" ? supabase.rpc("risk_overview", { p_pregnancy: id }) : Promise.resolve({ data: [] }),
   ]);
+  const risk = ((riskData ?? []) as RiskRow[])[0];
+  const flags = risk ? riskFlags(risk) : [];
+  const thal = risk ? thalassemiaCheck(risk.thalassemia, risk.husband?.thalassemia, risk.cousin_marriage, !!risk.husband) : null;
+  const suggestion = suggestedLevel(flags);
   const vlist = visits ?? [];
   const short = (d: string) => new Date(d).toLocaleDateString("en-PK", { day: "numeric", month: "short", timeZone: "UTC" });
   const bpData: Point[] = vlist.filter((v) => v.bp_systolic != null).map((v) => ({ x: v.visit_date, label: short(v.visit_date), sys: v.bp_systolic, dia: v.bp_diastolic }));
@@ -89,6 +97,8 @@ async function Record({ params, searchParams }: Props) {
           <p className="font-medium">Pregnancy record started. EDD calculated{source === "ultrasound" ? " from the ultrasound" : " from the LMP"}.</p>
         </div>
       )}
+
+      {thal?.level === "high" && <ThalassemiaBanner check={thal} />}
 
       <section className="flex flex-col gap-6 rounded-3xl bg-brand p-6 text-cream">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -148,6 +158,25 @@ async function Record({ params, searchParams }: Props) {
           </ul>
           {deliveries![0].notes && <p className="mt-3 text-sm text-muted-foreground">{deliveries![0].notes}</p>}
         </Panel>
+      )}
+
+      {risk && (
+        <div className="grid items-start gap-6 xl:grid-cols-2">
+          <Panel
+            title="Risk check"
+            description="Flags from the visits, history and family. A prompt for the doctor, not a diagnosis."
+            actions={<StatusChip tone={suggestion === "high" ? "danger" : suggestion === "medium" ? "warning" : "success"}>{`Flags suggest: ${suggestion}`}</StatusChip>}
+          >
+            {flagsAboveLevel(flags, p.risk_level) && (
+              <p className="mb-3 rounded-xl bg-amber-soft px-3.5 py-2.5 text-sm text-amber-ink">
+                {`The doctor's level is ${p.risk_level}. Change it under Risk and notes below if you agree.`}
+              </p>
+            )}
+            <FlagList flags={flags} />
+          </Panel>
+          <DonorPanel pregnancyId={p.id} mother={{ id: mother!.id, family_id: mother!.family_id, blood_group: mother!.blood_group }}
+            highRisk={p.risk_level === "high" || suggestion === "high" || p.c_sections > 0} active={active} />
+        </div>
       )}
 
       <Panel

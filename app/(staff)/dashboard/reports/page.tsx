@@ -148,7 +148,8 @@ async function Reports({ searchParams }: { searchParams: Search }) {
         <StatCard label="Missed vaccinations" value={missedVax.count ?? 0} hint="Past the due date" tone={missedVax.count ? "amber" : "paper"} />
       </div>
 
-      <Panel title={t("High-risk patients ({n})", { n: highRows.length })} description="Active pregnancies marked high risk, nearest due date first." bodyClassName="p-0">
+      <Panel title={t("High-risk patients ({n})", { n: highRows.length })} description="Active pregnancies marked high risk, nearest due date first." bodyClassName="p-0"
+        actions={<Link href="/dashboard/high-risk?view=all" className="text-sm font-medium text-teal hover:underline">{t("All flagged patients")}</Link>}>
         {highRows.length === 0 ? <p className="px-5 py-4 text-sm text-muted-foreground">{t("No active pregnancy is marked high risk.")}</p> : (
           <ul className="divide-y divide-border">
             {highRows.map((p) => (

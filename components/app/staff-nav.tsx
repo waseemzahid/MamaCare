@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
 import {
-  BellRing, BookOpenCheck, Building2, CalendarDays, ChartColumn, ChartSpline, HeartPulse, LayoutDashboard, Mail, Menu, MessageCircle,
+  BellRing, BookOpenCheck, Building2, CalendarDays, ChartColumn, ChartSpline, HeartPulse, LayoutDashboard, ShieldAlert, Mail, Menu, MessageCircle,
   Pill, Receipt, ScanEye, ScrollText, Settings, Siren, Syringe, UserCog, Users, WalletCards, X,
 } from "lucide-react";
 import { cn } from "cn";
@@ -13,7 +13,7 @@ import { useLang, useT } from "@/components/i18n/lang";
 import { dirOf } from "@/lib/i18n";
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  Today: LayoutDashboard, Patients: Users, Pregnancies: HeartPulse, Appointments: CalendarDays, Vaccines: Syringe, Reminders: BellRing,
+  Today: LayoutDashboard, Patients: Users, Pregnancies: HeartPulse, "High risk": ShieldAlert, Appointments: CalendarDays, Vaccines: Syringe, Reminders: BellRing,
   Billing: Receipt, Dispensary: Pill, Expenses: WalletCards, Reports: ChartColumn, Analytics: ChartSpline, Staff: UserCog, Settings,
   Ultrasound: ScanEye, WhatsApp: MessageCircle, Alerts: Siren, "AI assistant": BookOpenCheck,
   Clinics: Building2, "WhatsApp usage": MessageCircle, Email: Mail, "Audit log": ScrollText,

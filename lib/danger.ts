@@ -27,7 +27,9 @@ export type DangerSign =
   | "fever"
   | "abdominal_pain"
   | "labour_pain"
-  | "newborn_danger";
+  | "newborn_danger"
+  | "face_swelling"
+  | "swelling";
 
 export type DangerResult = { severity: "red" | "orange" | null; signs: DangerSign[] };
 
@@ -47,13 +49,15 @@ export const SIGN_LABELS: Record<DangerSign, string> = {
   abdominal_pain: "Abdominal pain",
   labour_pain: "Labour pains",
   newborn_danger: "Newborn danger sign",
+  face_swelling: "Swelling of face or hands",
+  swelling: "Swelling (feet or legs)",
   critical_report: "Critical value in a report (open the photo)",
   ai_flagged: "Possible danger (flagged by AI, read the message)",
 };
 
 const RED: ReadonlySet<DangerSign> = new Set([
   "bleeding", "reduced_fetal_movement", "leaking_fluid", "seizure", "unconscious", "severe_headache",
-  "blurred_vision", "high_fever", "severe_abdominal_pain", "breathing_difficulty", "newborn_danger",
+  "blurred_vision", "high_fever", "severe_abdominal_pain", "breathing_difficulty", "newborn_danger", "face_swelling",
 ]);
 
 /**
@@ -159,6 +163,24 @@ const RULES: Rule[] = [
       rx(String.raw`(?:بچہ|بچے|بچی|نومولود)(?:\s\S+){0,4}\s(?:دودھ\s(?:نہیں|نئیں)|نیلا|نیلی|پیلا|پیلی|زرد|ٹھنڈا|ٹھنڈی|سست|ڈھیلا)`),
     ],
   },
+  {
+    // Swelling of the face, eyes or hands: a pre-eclampsia warning sign.
+    sign: "face_swelling",
+    patterns: [
+      rx(String.raw`${W}(?:face|facial|eyes?|eyelids?|hands?|fingers?)\s(?:\S+\s){0,3}(?:swell\w*|swollen|puff\w*|bloat\w*)\s`),
+      rx(String.raw`${W}(?:swell\w*|swollen|puffy|puffiness)\s(?:\S+\s){0,3}(?:face|eyes?|eyelids?|hands?|fingers?)\s`),
+      rx(String.raw`${W}(?:chehr\w*|chera|mun|munh|muh|mooh|moonh|aankh\w*|ankh\w*|akh\w*|hath\w*|haath\w*|hatth\w*|ungl\w*)\s(?:\S+\s){0,3}(?:sooj\w*|suj(?!h)\w*|souj\w*|soj\w*|phool\w*|phul\w*|swell\w*|swollen)\s`),
+      rx(String.raw`${W}(?:sooj\w*|suj(?!h)\w*|sojish|sozish|soozish)\s(?:\S+\s){0,3}(?:chehr\w*|chera|mun|munh|muh|mooh|moonh|aankh\w*|ankh\w*|hath\w*|haath\w*|ungl\w*)\s`),
+      rx(String.raw`(?:چہرہ|چہرے|چہرا|منہ|مونہہ|موہنہ|مونہ|آنکھیں|آنکھوں|اکھاں|ہاتھ|ہاتھوں|ہتھ|انگلیاں|انگلیوں)(?:\s\S+){0,3}\s(?:سوج\S*|سج\s|سجّ\S*|پھول\S*)`),
+      rx(String.raw`(?:سوجن|سوجا|سوجی|سوجے|سوزش)(?:\s\S+){0,3}\s(?:چہرہ|چہرے|منہ|آنکھ\S*|ہاتھ\S*|ہتھ|انگلی\S*)`),
+    ],
+  },
+];
+
+/** Swelling elsewhere (feet, legs) is common in pregnancy: orange, for staff to check. */
+const SWELLING = [
+  rx(String.raw`${W}(?:swell\w*|swollen|oedema|edema|sooj\w*|suj(?!h)\w*|sojish|sozish|soojan|sujan|waram)\s`),
+  rx(String.raw`(?:سوجن|سوج\S*|سوزش|ورم)`),
 ];
 
 /** Small connecting words allowed between a body part and "pain" ("sar mein bohat dard"). */
@@ -208,6 +230,7 @@ export function detectDanger(input: string): DangerResult {
     signs.add(highNumber || severeNear(FEVER, t) ? "high_fever" : "fever");
   }
   if (hits(LABOUR, t)) signs.add("labour_pain");
+  if (!signs.has("face_swelling") && hits(SWELLING, t)) signs.add("swelling");
 
   const list = [...signs];
   const severity = list.some((s) => RED.has(s)) ? "red" : list.length ? "orange" : null;

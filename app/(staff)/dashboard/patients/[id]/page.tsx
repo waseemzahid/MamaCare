@@ -26,6 +26,8 @@ import { formatDate } from "@/lib/labels";
 import { LANGUAGE_OPTIONS, ageFrom, patientNo } from "@/lib/patients";
 import { RISK_TONE, STATUS_LABEL, formatGa, gestationalAge, workingEdd } from "@/lib/pregnancy";
 import { createClient } from "@/lib/supabase/server";
+import { ThalassemiaBanner } from "@/components/risk/risk-flags";
+import { thalassemiaCheck } from "@/lib/risk";
 import { formatCnic, formatPkPhone } from "@/lib/validation/pk";
 
 export const metadata = { title: "Patient" };
@@ -112,6 +114,9 @@ async function Profile({ params, searchParams }: Props) {
   const pregnancies = pregRes.data ?? [];
   const active = pregnancies.find((x) => x.status === "active");
   const lang = LANGUAGE_OPTIONS.find((l) => l.value === p.preferred_language)?.label;
+  // Thalassemia couple check (husband or wife linked in the family).
+  const spouse = linked.find((m) => ["husband", "wife"].includes(rels.get(m.id)!.relation));
+  const thal = isChild ? null : thalassemiaCheck(p.thalassemia_status, spouse?.thalassemia_status, !!fam?.cousin_marriage, !!spouse);
 
   return (
     <div className="flex flex-col gap-6">
@@ -126,6 +131,8 @@ async function Profile({ params, searchParams }: Props) {
           <Link href={`/print/consent/${p.id}`} target="_blank" className="text-sm font-medium text-teal hover:underline">Print consent form (Urdu)</Link>
         </div>
       </div>
+
+      {thal && <ThalassemiaBanner check={thal} />}
 
       {born && (
         <div className="flex items-center gap-3 rounded-2xl bg-teal-soft px-5 py-4 text-teal">

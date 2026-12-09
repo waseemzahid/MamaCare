@@ -67,7 +67,7 @@ function Fields({ d, e }: { d: PregnancyDefaults; e: Record<string, string> }) {
         </label>
       </Panel>
 
-      <Panel title="Risk and notes" description="The doctor's own assessment. Automatic high-risk flags come later.">
+      <Panel title="Risk and notes" description="The doctor's own assessment. The Risk check above lists the automatic flags.">
         <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
           <SelectField label="Risk level" name="risk_level" options={RISK_OPTIONS} defaultValue={d.risk_level ?? "low"} error={e.risk_level} />
           <Field label="Risk reasons" name="risk_notes" defaultValue={d.risk_notes ?? ""} placeholder="e.g. previous C-section, age over 35, anaemia" error={e.risk_notes} />

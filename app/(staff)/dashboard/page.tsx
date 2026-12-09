@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { ChartsSkeleton, PageHeaderSkeleton } from "@/components/app/skeletons";
 import Link from "next/link";
-import { ArrowRight, Baby, BellRing, CalendarDays, PackageX, Pill, Plus, Receipt, Syringe, UserPlus, Users, Wallet, WalletCards } from "lucide-react";
+import { ArrowRight, Baby, BellRing, CalendarDays, PackageX, Pill, Plus, Receipt, ShieldAlert, Syringe, UserPlus, Users, Wallet, WalletCards } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { Panel } from "@/components/app/panel";
 import { StatCard } from "@/components/app/stat-card";
@@ -11,7 +11,8 @@ import { BILLING_ROLES, clinicHasPro, DISPENSARY_ROLES, isAdmin, isClinical, PAT
 import { asInstalments, formatRs, instalmentRows } from "@/lib/billing";
 import { loadStockAlerts } from "@/lib/stock-alerts";
 import { formatDate } from "@/lib/labels";
-import { RISK_TONE, addDays, formatGa, gestationalAge, pkToday, workingEdd } from "@/lib/pregnancy";
+import { RISK_TONE, addDays, formatGa, pkToday } from "@/lib/pregnancy";
+import { loadRiskRows } from "@/lib/risk-data";
 import { NAV_BY_ROLE, ROLE_LABELS } from "@/lib/auth/roles";
 import { bucketDays, changePct, normalizeDays, periodRange, sumDays, VERSUS_LABEL } from "@/lib/analytics";
 import { TrendChart } from "@/components/charts/trend-chart";
@@ -47,7 +48,7 @@ async function Today() {
   // Everything the screen needs, asked together (RLS: own clinic, own role).
   const [
     { count: teamCount }, { count: patientCount }, { count: waitingCount }, { count: bookedToday }, { count: remindersPending }, { count: vaccinesWeek },
-    { data: pregs }, { data: daily }, { data: sub }, pro, lang, t,
+    risk, { data: todayAppts }, { data: daily }, { data: sub }, pro, lang, t,
   ] = await Promise.all([
     countOf("staff"),
     canSeePatients ? countOf("persons") : none,
@@ -55,8 +56,9 @@ async function Today() {
     canSeePatients ? countOf("appointments").eq("scheduled_on", todayIso).not("status", "in", "(cancelled,no_show)") : none,
     canSeePatients ? countOf("reminders").eq("status", "pending").gte("event_on", todayIso) : none,
     canSeePatients ? countOf("vaccinations").is("given_on", null).lte("due_on", addDays(todayIso, 7)) : none,
+    clinical ? loadRiskRows(supabase) : Promise.resolve(null),
     clinical
-      ? supabase.from("pregnancies").select("id, edd_by_lmp, ultrasound_edd, risk_level, persons(full_name)").eq("status", "active").limit(1000)
+      ? supabase.from("appointments").select("person_id").eq("scheduled_on", todayIso).in("status", ["scheduled", "checked_in", "in_consultation"]).limit(500)
       : Promise.resolve({ data: null }),
     canSeePatients ? supabase.rpc("report_daily", { p_from: range.prevFrom, p_to: range.to }) : Promise.resolve({ data: null }),
     ctx.staff.role === "clinic_admin"
@@ -66,8 +68,12 @@ async function Today() {
     getLang(),
     getT(),
   ]);
-  const dueSoon = (pregs ?? [])
-    .map((p) => { const { edd } = workingEdd(p); const person = Array.isArray(p.persons) ? p.persons[0] : p.persons; return { ...p, edd, person, ga: edd ? gestationalAge(edd) : null }; })
+  const riskRows = risk?.rows ?? [];
+  const coming = new Set((todayAppts ?? []).map((a) => a.person_id));
+  const highToday = riskRows.filter((r) => r.isHigh && coming.has(r.person_id)).length;
+  const highAll = riskRows.filter((r) => r.isHigh).length;
+  const thalAlerts = riskRows.filter((r) => r.flags.some((f) => f.key === "thal_both")).length;
+  const dueSoon = riskRows
     .filter((p) => p.ga && p.ga.daysToEdd <= 30)
     .sort((a, b) => (a.edd ?? "").localeCompare(b.edd ?? ""))
     .slice(0, 6);
@@ -99,6 +105,10 @@ async function Today() {
   });
   const menu = NAV_BY_ROLE[ctx.staff.role].map((n) => n.href);
   const tasks = [
+    ...(clinical ? [{
+      href: "/dashboard/high-risk", icon: ShieldAlert, tone: highToday || thalAlerts ? "bg-danger-soft text-danger" : BLUE_ICON, label: "High-risk patients",
+      value: t("{a} coming today · {b} in total", { a: highToday, b: highAll }) + (thalAlerts ? ` · ${t("{n} thalassemia carrier couples", { n: thalAlerts })}` : ""),
+    }] : []),
     { href: "/dashboard/appointments", icon: CalendarDays, tone: BLUE_ICON, label: "Queue today", value: t("{a} booked · {b} waiting", { a: bookedToday ?? 0, b: waitingCount ?? 0 }) },
     { href: "/dashboard/reminders", icon: BellRing, tone: BLUE_ICON, label: "Reminders to send", value: t("{n} pending", { n: remindersPending ?? 0 }) },
     { href: "/dashboard/vaccines", icon: Syringe, tone: BLUE_ICON, label: "Vaccines", value: t("{n} due or overdue this week", { n: vaccinesWeek ?? 0 }) },
@@ -145,7 +155,7 @@ async function Today() {
         {!showMoney && (
           <>
             {canSeePatients && (clinical
-              ? <StatCard label="Active pregnancies" value={pregs?.length ?? 0} hint={t("{n} due in the next 30 days", { n: dueSoon.length })} tone="teal" icon={<Baby className="size-4" />} />
+              ? <StatCard label="Active pregnancies" value={riskRows.length} hint={t("{n} due in the next 30 days", { n: riskRows.filter((p) => p.ga && p.ga.daysToEdd <= 30).length })} tone="teal" icon={<Baby className="size-4" />} />
               : <StatCard label="Patients registered" value={patientCount ?? "–"} hint="In your clinic register" tone="paper" icon={<Users className="size-4" />} />)}
             <StatCard label="Team members" value={teamCount ?? "–"} hint="Active in your clinic" tone="paper" icon={<Users className="size-4" />} />
           </>
@@ -198,10 +208,11 @@ async function Today() {
               {dueSoon.map((p) => (
                 <li key={p.id}>
                   <Link href={`/dashboard/pregnancies/${p.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-blush/50">
-                    <span className="font-medium text-plum">{p.person?.full_name}</span>
+                    <span className="font-medium text-plum">{p.full_name}</span>
                     <span className="flex items-center gap-3 text-sm">
                       <span className="text-ink-soft">{p.ga ? formatGa(p.ga) : ""}</span>
-                      <span className="font-medium text-plum">{formatDate(p.edd)}</span>
+                      <span className="font-medium text-plum">{formatDate(p.edd!)}</span>
+                      <StatusChip tone={p.donors_ready >= p.donorsNeed ? "success" : "warning"}>{t("Donors {a}/{b}", { a: p.donors_ready, b: p.donorsNeed })}</StatusChip>
                       <StatusChip tone={RISK_TONE[p.risk_level as keyof typeof RISK_TONE]}>{p.risk_level}</StatusChip>
                     </span>
                   </Link>

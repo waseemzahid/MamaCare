@@ -18,7 +18,7 @@ import {
   MESSAGE_A_ID, MESSAGE_A_DANGER_ID, MESSAGE_B_ID, ALERT_A_ID, ALERT_B_ID, KB_A_IDS, KB_A_DRAFT_ID, KB_B_ID,
   VOICE_MSG_A_ID, VOICE_MSG_B_ID, MEDIA_A_ID, MEDIA_B_ID, CLIP_A_ID, CLIP_B_ID, REPORT_A_ID, REPORT_B_ID, EXTRACTION_A_ID, EXTRACTION_B_ID,
   ULTRASOUND_A_ID, ULTRASOUND_A_DRAFT_ID, ULTRASOUND_B_ID, ADDENDUM_A_ID, ADDENDUM_B_ID,
-  DELIVERY_A_ID, PERSON_A3_ID, PERSON_A4_ID, PERSON_A_ID, PERSON_B_ID, PREGNANCY_A4_ID, PREGNANCY_A_ID, PREGNANCY_B_ID, VISIT_A_IDS,
+  DELIVERY_A_ID, PERSON_A3_ID, PERSON_A4_ID, PERSON_A_HUSBAND_ID, PERSON_A_ID, PERSON_B_ID, PREGNANCY_A4_ID, PREGNANCY_A_ID, PREGNANCY_B_ID, VISIT_A_IDS,
 } from "./lib/fixtures";
 
 const url = env("NEXT_PUBLIC_SUPABASE_URL");
@@ -221,6 +221,14 @@ async function main() {
     ]),
     { clinic_id: CLINIC_B_ID, spent_on: day(0), category: "rent", amount: 777, note: "Fake rent B" },
   ]), "expenses");
+
+  // Week 18 (FAKE): blood donor ready list.
+  check(await admin.from("blood_donors").delete().in("clinic_id", testClinics), "clear test blood donors");
+  check(await admin.from("blood_donors").insert([
+    { clinic_id: CLINIC_A_ID, pregnancy_id: PREGNANCY_A_ID, person_id: PERSON_A_HUSBAND_ID, full_name: "Test Father A", phone: "+923000000002", blood_group: "unknown", relation: "Husband", status: "listed" },
+    { clinic_id: CLINIC_A_ID, pregnancy_id: PREGNANCY_A_ID, full_name: "Fake Donor Brother A", phone: "+923000000020", blood_group: "B+", relation: "Brother", status: "confirmed" },
+    { clinic_id: CLINIC_B_ID, pregnancy_id: PREGNANCY_B_ID, full_name: "Fake Donor B", phone: "+923000000120", blood_group: "A+", relation: "Sister", status: "confirmed" },
+  ]), "blood donors");
 
   check(await admin.from("products").insert([
     { id: PRODUCT_A_IDS[0], clinic_id: CLINIC_A_ID, name: "Folic Acid", strength: "5 mg", form: "tablet", unit: "tablet", sale_price: 2.5, reorder_level: 50 },

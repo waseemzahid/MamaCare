@@ -86,6 +86,17 @@ const RED: [string, DangerSign][] = [
   ["سانس پھول رہی ہے", "breathing_difficulty"],
   ["baby doodh nahi pee raha", "newborn_danger"],
   ["bacha neela ho gaya", "newborn_danger"],
+  // Swelling of face or hands (pre-eclampsia warning)
+  ["my face is swollen", "face_swelling"],
+  ["swelling on my face and hands since morning", "face_swelling"],
+  ["hands and fingers are puffy", "face_swelling"],
+  ["chehra sooj gaya hai", "face_swelling"],
+  ["mera mun suj gaya", "face_swelling"],
+  ["aankhen soojh gayi hain", "face_swelling"],
+  ["haath phool gaye hain", "face_swelling"],
+  ["سوجن چہرے پر ہے", "face_swelling"],
+  ["میرا چہرہ سوج گیا ہے", "face_swelling"],
+  ["ہتھ سج گئے نیں", "face_swelling"],
 ];
 
 const ORANGE: [string, DangerSign][] = [
@@ -100,6 +111,9 @@ const ORANGE: [string, DangerSign][] = [
   ["پیٹ میں درد ہے", "abdominal_pain"],
   ["dard shuru ho gaye", "labour_pain"],
   ["contractions started", "labour_pain"],
+  ["my feet are swollen", "swelling"],
+  ["pairon mein soojan hai", "swelling"],
+  ["پاؤں سوج گئے ہیں", "swelling"],
 ];
 
 const SAFE = [
@@ -115,6 +129,9 @@ const SAFE = [
   "Thank you!",
   "میں کل آؤں گی",
   "hospital ka address bhej dein",
+  "koi sujhao dein khane ke liye",
+  "haath dhone ka tareeqa",
+  "شادی میں سجی ہوئی تھی",
 ];
 
 describe("danger-sign rules: red", () => {

@@ -8,6 +8,8 @@ import { Panel } from "@/components/app/panel";
 import { StatusChip } from "@/components/app/status-chip";
 import { FamilyForm } from "@/components/patients/family-forms";
 import { requirePatientAccess } from "@/lib/auth/guards";
+import { ThalassemiaBanner } from "@/components/risk/risk-flags";
+import { thalassemiaCheck } from "@/lib/risk";
 import { RELATION_LABEL, THALASSEMIA_LABEL, inverseRelation, relationsOf, type RelRow } from "@/lib/family";
 import { ageFrom, patientNo } from "@/lib/patients";
 import { createClient } from "@/lib/supabase/server";
@@ -39,12 +41,28 @@ async function Family({ params }: Props) {
   const sexById = Object.fromEntries(list.map((m) => [m.id, m.sex]));
   const nameById = Object.fromEntries(list.map((m) => [m.id, m.full_name]));
   const carriers = list.filter((m) => m.thalassemia_status === "carrier" || m.thalassemia_status === "major").length;
+  // Thalassemia check for every married couple in the family.
+  const byId = Object.fromEntries(list.map((m) => [m.id, m]));
+  const couples = (rels ?? [])
+    .filter((r) => r.relation === "husband" || r.relation === "wife")
+    .map((r) => {
+      const wife = byId[r.relation === "husband" ? r.person_id : r.relative_id];
+      const husband = byId[r.relation === "husband" ? r.relative_id : r.person_id];
+      return { id: r.id, names: `${wife?.full_name ?? "?"} & ${husband?.full_name ?? "?"}`, check: thalassemiaCheck(wife?.thalassemia_status, husband?.thalassemia_status, fam.cousin_marriage) };
+    })
+    .filter((c) => c.check);
 
   return (
     <div className="flex flex-col gap-6">
       <Link href="/dashboard/patients" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-plum">
         <ArrowLeft className="size-4" /> All patients
       </Link>
+      {couples.map((c) => (
+        <div key={c.id} className="flex flex-col gap-1">
+          <p className="text-xs font-semibold text-ink-soft">{c.names}</p>
+          <ThalassemiaBanner check={c.check} />
+        </div>
+      ))}
       <PageHeader
         eyebrow="Family tree"
         title={fam.family_name}
