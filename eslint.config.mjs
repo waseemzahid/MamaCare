@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local marketing files (not part of the app, never committed).
+    "videos & posts/**",
   ]),
 ]);
 

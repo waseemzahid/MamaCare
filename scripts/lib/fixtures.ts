@@ -160,3 +160,15 @@ export const REPORT_A_ID = "8f000000-0000-4000-8000-0000000000a1";
 export const REPORT_B_ID = "8f000000-0000-4000-8000-0000000000b1";
 export const EXTRACTION_A_ID = "8f000000-0000-4000-8000-0000000000a2";
 export const EXTRACTION_B_ID = "8f000000-0000-4000-8000-0000000000b2";
+
+// Week 19 (FAKE): a mother in clinic B who delivered 10 days before the seed,
+// one postnatal visit, one mood screening and one delivery update per clinic.
+// Mood A scores 11 (open review); mood B scores 2 (no review needed).
+export const PERSON_B2_ID = "eb000000-0000-4000-8000-0000000000b2";
+export const PREGNANCY_B2_ID = "9b000000-0000-4000-8000-0000000000b2";
+export const POSTNATAL_A_ID = "e1a00000-0000-4000-8000-0000000000a1";
+export const POSTNATAL_B_ID = "e1b00000-0000-4000-8000-0000000000b1";
+export const MOOD_A_ID = "e2a00000-0000-4000-8000-0000000000a1";
+export const MOOD_B_ID = "e2b00000-0000-4000-8000-0000000000b1";
+export const DELIVERY_UPDATE_A_ID = "e3a00000-0000-4000-8000-0000000000a1";
+export const DELIVERY_UPDATE_B_ID = "e3b00000-0000-4000-8000-0000000000b1";

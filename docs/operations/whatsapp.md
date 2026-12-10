@@ -41,6 +41,7 @@ The test project holds fake phone numbers that may belong to real strangers. Nev
 6. **Templates:** submit these templates in WhatsApp Manager (category Utility):
    - `mamacare_reminder`: body `{{1}}`
    - `mamacare_staff_alert`: body `MamaCare danger alert: {{1}} reported {{2}}. Please call her now. ({{3}})`
+   - `mamacare_delivery_update` (Week 19): body `Delivery update: {{1}}`. Sent only to family members the mother allowed to receive delivery updates, and who agreed to WhatsApp messages. The text is one of five fixed updates (`stageMessage` in `lib/postnatal.ts`), never medical details.
 7. Test with your own number in `WHATSAPP_SEND_ALLOWLIST` first.
 
 **Cost:** Meta charges about USD 0.015 per message sent in Pakistan. Messages received from patients are free. Set each clinic's monthly bundle and extra price on its clinic page.

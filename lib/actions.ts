@@ -11,6 +11,8 @@ export type ActionState = {
   inviteEmailed?: boolean;
   invitePhone?: string | null;
   id?: string;
+  /** Week 19: prepared "Send on WhatsApp" links (wa.me), for when the clinic has no WhatsApp connection. */
+  links?: { name: string; url: string }[];
 } | undefined;
 
 /** Friendly message for common Postgres / PostgREST errors. */

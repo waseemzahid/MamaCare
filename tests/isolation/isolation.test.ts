@@ -13,6 +13,7 @@ import {
   CLINIC_A_ID, CLINIC_B_ID, FAMILY_A_ID, FAMILY_B_ID, PERSON_A3_ID, PERSON_A_HUSBAND_ID, PERSON_A_ID, PERSON_B_ID,
   PREGNANCY_A_ID, PREGNANCY_B_ID, APPOINTMENT_A_ID, BABY_A_ID, INVOICE_A_ID, INVOICE_B_ID, PRODUCT_A_IDS, PRODUCT_B_ID,
   ULTRASOUND_A_ID, ULTRASOUND_B_ID, MESSAGE_A_ID, MESSAGE_B_ID, REPORT_A_ID, REPORT_B_ID,
+  PERSON_A4_ID, PERSON_B2_ID, PREGNANCY_A4_ID, PREGNANCY_B2_ID,
 } from "../../scripts/lib/fixtures";
 import { anonClient, RLS_DENIED, service, signIn, type SignedIn } from "../helpers/supabase";
 
@@ -22,6 +23,7 @@ const CLINIC_TABLES = [
   "packages", "invoices", "savings_plans", "payments", "referral_commissions", "products", "stock_batches", "sales", "sale_items",
   "ultrasound_reports", "ultrasound_addenda", "messages", "ai_alerts", "kb_entries", "clinic_ai_settings", "conversation_controls",
     "message_media", "voice_clips", "report_extractions", "expenses", "blood_donors",
+    "delivery_updates", "postnatal_visits", "mood_screenings",
 ] as const; // carry clinic_id; no platform-admin policy
 const PLATFORM_TABLES = ["clinics", "subscriptions", "platform_admins", "platform_audit_log"] as const;
 const ALL_TABLES = [...CLINIC_TABLES, ...PLATFORM_TABLES];
@@ -65,6 +67,7 @@ async function snapshot(clinicId: string) {
     "packages", "invoices", "savings_plans", "payments", "referral_commissions", "products", "stock_batches", "sales", "sale_items",
     "ultrasound_reports", "ultrasound_addenda", "messages", "ai_alerts", "kb_entries", "clinic_ai_settings", "conversation_controls",
     "message_media", "voice_clips", "report_extractions", "expenses", "blood_donors",
+    "delivery_updates", "postnatal_visits", "mood_screenings",
   ];
   const key: Record<string, string> = { clinic_ai_settings: "clinic_id", conversation_controls: "phone" }; // no id column
   const extra = await Promise.all(more.map((t) => service.from(t).select("*").eq("clinic_id", clinicId).order(key[t] ?? "id")));
@@ -190,6 +193,20 @@ function insertInto(client: SupabaseClient, table: string, clinicId: string, act
       return client.from("blood_donors").insert({
         clinic_id: clinicId, pregnancy_id: clinicId === CLINIC_A_ID ? PREGNANCY_A_ID : PREGNANCY_B_ID, full_name: "Forged donor", blood_group: "O-",
       });
+    case "delivery_updates":
+      return client.from("delivery_updates").insert({
+        clinic_id: clinicId, pregnancy_id: clinicId === CLINIC_A_ID ? PREGNANCY_A_ID : PREGNANCY_B_ID,
+        mother_id: clinicId === CLINIC_A_ID ? PERSON_A_ID : PERSON_B_ID, stage: "delivered",
+      });
+    case "postnatal_visits":
+      return client.from("postnatal_visits").insert({
+        clinic_id: clinicId, pregnancy_id: clinicId === CLINIC_A_ID ? PREGNANCY_A4_ID : PREGNANCY_B2_ID,
+        mother_id: clinicId === CLINIC_A_ID ? PERSON_A4_ID : PERSON_B2_ID, contact: "other", notes: "Forged",
+      });
+    case "mood_screenings":
+      return client.from("mood_screenings").insert({
+        clinic_id: clinicId, person_id: clinicId === CLINIC_A_ID ? PERSON_A4_ID : PERSON_B2_ID, answers: [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      });
     case "referral_commissions":
       return client.from("referral_commissions").insert({ clinic_id: clinicId, partner_name: "Forged lab", amount: 1 });
     case "products":
@@ -245,6 +262,9 @@ const UPDATE_VALUES: Record<string, Record<string, unknown>> = {
   clinics: { name: "Hacked" },
   expenses: { voided: true, voided_reason: "Hacked" },
   blood_donors: { status: "unavailable", notes: "Hacked" },
+  delivery_updates: { stage: "family_meet" },
+  postnatal_visits: { notes: "Hacked", bleeding: "heavy" },
+  mood_screenings: { review_status: "reviewed", review_note: "Hacked" },
   subscriptions: { plan: "premium" },
   staff: { name: "Hacked" },
   audit_log: { action: "tampered" },

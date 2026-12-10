@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ListSkeleton } from "@/components/app/skeletons";
 import { Suspense } from "react";
-import { Baby, CalendarCheck, Syringe } from "lucide-react";
+import { Baby, CalendarCheck, HeartHandshake, Syringe } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { EmptyState, Panel } from "@/components/app/panel";
 import { StatCard } from "@/components/app/stat-card";
@@ -24,6 +24,7 @@ const KIND = {
   vaccine: { label: "Vaccine", icon: Syringe, tone: "success" },
   due_date: { label: "Due date", icon: Baby, tone: "warning" },
   payment: { label: "Payment", icon: CalendarCheck, tone: "neutral" },
+  postnatal: { label: "Postnatal check-up", icon: HeartHandshake, tone: "plum" },
 } as const;
 
 export default function RemindersPage({ searchParams }: { searchParams: Search }) {

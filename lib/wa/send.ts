@@ -24,10 +24,12 @@ export type Outgoing = {
   connection?: Connection;
   to: string; // +92...
   personId?: string | null;
-  source: "staff" | "reminder" | "danger_reply" | "auto_reply" | "staff_alert" | "system" | "ai_reply" | "ai_handoff" | "ai_report";
+  source: "staff" | "reminder" | "danger_reply" | "auto_reply" | "staff_alert" | "system" | "ai_reply" | "ai_handoff" | "ai_report" | "delivery_update";
   text?: string;
   template?: { name: string; params: string[] };
   reminderId?: string | null;
+  /** Week 19: the delivery update this message belongs to. */
+  deliveryUpdateId?: string | null;
   sentBy?: string | null;
   existingId?: string; // a staff reply already inserted (queued) through RLS
   /** A doctor's recording (voice_clips), sent as a voice note. */
@@ -99,7 +101,7 @@ export async function sendAndLog(db: SupabaseClient, m: Outgoing): Promise<{ id:
       kind: m.voice ? "audio" : m.template && !plain ? "template" : "text", voice_clip_id: m.voice?.clipId ?? null,
       body: plain ?? m.text ?? (m.template ? m.template.params.join(" | ").slice(0, 4096) : null),
       template_name: m.template?.name ?? null, source: m.source, status: "queued",
-      reminder_id: m.reminderId ?? null, sent_by: m.sentBy ?? null, kb_entry_ids: m.kbEntryIds?.length ? m.kbEntryIds : null,
+      reminder_id: m.reminderId ?? null, delivery_update_id: m.deliveryUpdateId ?? null, sent_by: m.sentBy ?? null, kb_entry_ids: m.kbEntryIds?.length ? m.kbEntryIds : null,
     }).select("id").single();
     if (error || !data) throw new Error(`Could not log the message: ${error?.message}`);
     id = data.id as string;
@@ -128,4 +130,5 @@ export async function sendAndLog(db: SupabaseClient, m: Outgoing): Promise<{ id:
 export const TEMPLATES = {
   reminder: () => process.env.WHATSAPP_TEMPLATE_REMINDER || "mamacare_reminder",
   staffAlert: () => process.env.WHATSAPP_TEMPLATE_STAFF_ALERT || "mamacare_staff_alert",
+  deliveryUpdate: () => process.env.WHATSAPP_TEMPLATE_DELIVERY_UPDATE || "mamacare_delivery_update",
 };

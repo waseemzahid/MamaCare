@@ -19,6 +19,7 @@ import {
   VOICE_MSG_A_ID, VOICE_MSG_B_ID, MEDIA_A_ID, MEDIA_B_ID, CLIP_A_ID, CLIP_B_ID, REPORT_A_ID, REPORT_B_ID, EXTRACTION_A_ID, EXTRACTION_B_ID,
   ULTRASOUND_A_ID, ULTRASOUND_A_DRAFT_ID, ULTRASOUND_B_ID, ADDENDUM_A_ID, ADDENDUM_B_ID,
   DELIVERY_A_ID, PERSON_A3_ID, PERSON_A4_ID, PERSON_A_HUSBAND_ID, PERSON_A_ID, PERSON_B_ID, PREGNANCY_A4_ID, PREGNANCY_A_ID, PREGNANCY_B_ID, VISIT_A_IDS,
+  FAMILY_B_ID, PERSON_B2_ID, PREGNANCY_B2_ID, POSTNATAL_A_ID, POSTNATAL_B_ID, MOOD_A_ID, MOOD_B_ID, DELIVERY_UPDATE_A_ID, DELIVERY_UPDATE_B_ID,
 } from "./lib/fixtures";
 
 const url = env("NEXT_PUBLIC_SUPABASE_URL");
@@ -229,6 +230,36 @@ async function main() {
     { clinic_id: CLINIC_A_ID, pregnancy_id: PREGNANCY_A_ID, full_name: "Fake Donor Brother A", phone: "+923000000020", blood_group: "B+", relation: "Brother", status: "confirmed" },
     { clinic_id: CLINIC_B_ID, pregnancy_id: PREGNANCY_B_ID, full_name: "Fake Donor B", phone: "+923000000120", blood_group: "A+", relation: "Sister", status: "confirmed" },
   ]), "blood donors");
+
+  // Week 19 (FAKE): a mother in clinic B who delivered 10 days ago; postnatal visits,
+  // mood screenings and delivery updates in both clinics. Messages never point at
+  // these seed updates, so they can be cleared and recreated.
+  check(await admin.from("persons").upsert({
+    id: PERSON_B2_ID, clinic_id: CLINIC_B_ID, family_id: FAMILY_B_ID, full_name: "Test Mother B2", sex: "female", date_of_birth: "2000-02-02", phone: "+923000000102",
+  }), "upsert mother B2");
+  check(await admin.from("pregnancies").upsert({
+    id: PREGNANCY_B2_ID, clinic_id: CLINIC_B_ID, person_id: PERSON_B2_ID, lmp: day(-10 - 275), status: "delivered", ended_on: day(-10),
+  }), "upsert delivered pregnancy B2");
+  for (const t of ["delivery_updates", "postnatal_visits", "mood_screenings"]) {
+    check(await admin.from(t).delete().in("clinic_id", testClinics), `clear test ${t}`);
+  }
+  check(await admin.from("postnatal_visits").insert([
+    { id: POSTNATAL_A_ID, clinic_id: CLINIC_A_ID, pregnancy_id: PREGNANCY_A4_ID, mother_id: PERSON_A4_ID, visit_date: day(-BABY_AGE_DAYS + 3), contact: "day3",
+      bp_systolic: 124, bp_diastolic: 82, temperature_c: 37.1, hb: 10.4, bleeding: "normal", wound: "not_applicable", breastfeeding: "exclusive",
+      breast_problem: "sore_nipples", feeding_advice: true, fp_consent: true, fp_method: "lam", notes: "Fake: doing well" },
+    { id: POSTNATAL_B_ID, clinic_id: CLINIC_B_ID, pregnancy_id: PREGNANCY_B2_ID, mother_id: PERSON_B2_ID, visit_date: day(-7), contact: "day3",
+      bp_systolic: 118, bp_diastolic: 76, temperature_c: null, hb: null, bleeding: "normal", wound: null, breastfeeding: "mixed",
+      breast_problem: null, feeding_advice: false, fp_consent: false, fp_method: null, notes: null },
+  ]), "postnatal visits");
+  check(await admin.from("mood_screenings").insert([
+    { id: MOOD_A_ID, clinic_id: CLINIC_A_ID, person_id: PERSON_A4_ID, pregnancy_id: PREGNANCY_A4_ID, screened_on: day(-BABY_AGE_DAYS + 14), answers: [1, 2, 1, 2, 1, 1, 1, 1, 1, 0] },
+    { id: MOOD_B_ID, clinic_id: CLINIC_B_ID, person_id: PERSON_B2_ID, pregnancy_id: PREGNANCY_B2_ID, screened_on: day(-3), answers: [0, 0, 1, 1, 0, 0, 0, 0, 0, 0] },
+  ]), "mood screenings");
+  check(await admin.from("delivery_updates").insert([
+    { id: DELIVERY_UPDATE_A_ID, clinic_id: CLINIC_A_ID, pregnancy_id: PREGNANCY_A_ID, mother_id: PERSON_A_ID, stage: "admitted" },
+    { id: DELIVERY_UPDATE_B_ID, clinic_id: CLINIC_B_ID, pregnancy_id: PREGNANCY_B_ID, mother_id: PERSON_B_ID, stage: "admitted" },
+  ]), "delivery updates");
+  console.log("  ✓ postnatal visits, mood screenings and delivery updates (both clinics)");
 
   check(await admin.from("products").insert([
     { id: PRODUCT_A_IDS[0], clinic_id: CLINIC_A_ID, name: "Folic Acid", strength: "5 mg", form: "tablet", unit: "tablet", sale_price: 2.5, reorder_level: 50 },

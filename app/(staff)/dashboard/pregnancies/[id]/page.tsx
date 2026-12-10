@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ListSkeleton } from "@/components/app/skeletons";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, Baby, CheckCircle2, Plus } from "lucide-react";
+import { ArrowLeft, Baby, CheckCircle2, HeartHandshake, Plus } from "lucide-react";
 import { DELIVERY_MODE_LABEL } from "@/lib/child";
 import { LineChart, type Point } from "@/components/charts/line-chart";
 import { buttonVariants } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { ageFrom, patientNo } from "@/lib/patients";
 import { RISK_TONE, STATUS_LABEL, addDays, formatGa, gestationalAge, pkToday, workingEdd } from "@/lib/pregnancy";
 import { createClient } from "@/lib/supabase/server";
 import { DonorPanel } from "@/components/risk/donor-panel";
+import { DeliveryUpdatesPanel } from "@/components/postnatal/delivery-updates-panel";
 import { FlagList, ThalassemiaBanner } from "@/components/risk/risk-flags";
 import { flagsAboveLevel, riskFlags, suggestedLevel, thalassemiaCheck, type RiskRow } from "@/lib/risk";
 
@@ -77,6 +78,8 @@ async function Record({ params, searchParams }: Props) {
       ]
     : [];
   const today = pkToday();
+  // Delivery updates: from 24 weeks (or no EDD known) until the day after delivery.
+  const updatesOpen = (active && (!ga || ga.weeks >= 24)) || (p.status === "delivered" && !!p.ended_on && p.ended_on >= addDays(today, -1));
   const obstetric = [
     p.gravida != null ? `G${p.gravida}` : null,
     p.para != null ? `P${p.para}` : null,
@@ -142,7 +145,8 @@ async function Record({ params, searchParams }: Props) {
 
       {(deliveries ?? []).length > 0 && (
         <Panel title={<span className="flex items-center gap-2"><Baby className="size-5 text-terracotta" /> Delivery</span>}
-          description={`${formatDate(deliveries![0].delivered_on)} · ${DELIVERY_MODE_LABEL[deliveries![0].mode]}`}>
+          description={`${formatDate(deliveries![0].delivered_on)} · ${DELIVERY_MODE_LABEL[deliveries![0].mode]}`}
+          actions={<Link href={`/dashboard/postnatal/${p.id}`} className={buttonVariants({ variant: "outline", className: "rounded-full px-4" })}><HeartHandshake className="size-4" /> Postnatal care</Link>}>
           <ul className="grid gap-3 sm:grid-cols-2">
             {deliveries!.map((d) => {
               const baby = Array.isArray(d.persons) ? d.persons[0] : d.persons;
@@ -159,6 +163,8 @@ async function Record({ params, searchParams }: Props) {
           {deliveries![0].notes && <p className="mt-3 text-sm text-muted-foreground">{deliveries![0].notes}</p>}
         </Panel>
       )}
+
+      {updatesOpen && mother && <DeliveryUpdatesPanel pregnancyId={p.id} mother={{ id: mother.id, full_name: mother.full_name }} clinic={ctx.clinic.name} />}
 
       {risk && (
         <div className="grid items-start gap-6 xl:grid-cols-2">
